@@ -31,6 +31,10 @@
     --group-b-soft: light-dark(#e9f2fa, #162a3d);
     --group-b-border: light-dark(#a6cae8, #2d5982);
 
+    --referent-fg: light-dark(#0e7490, #67e8f9);
+    --referent-bg: light-dark(#e6f7fa, #123139);
+    --referent-border: light-dark(#9ce0ec, #1f5c6b);
+
     --autonom-fg: light-dark(#146c35, #7be0a0);
     --autonom-bg: light-dark(#e7f7ed, #133120);
     --autonom-border: light-dark(#b7e6c9, #255b3a);
@@ -785,6 +789,11 @@
     color: var(--accent-primary-fg);
   }
 
+  .seg-btn[data-tone="referent"][aria-pressed="true"] {
+    background: var(--referent-bg);
+    color: var(--referent-fg);
+  }
+
   .seg-btn[data-tone="autonom"][aria-pressed="true"] {
     background: var(--autonom-bg);
     color: var(--autonom-fg);
@@ -823,18 +832,10 @@
 
   .inline-select[data-tag="vetlladora"],
   .inline-select[data-tag="nouvingut"],
-  .inline-select[data-tag="nese"],
-  .inline-select[data-tag="suport_no_nese"],
-  .inline-select[data-tag="atencio"] {
+  .inline-select[data-tag="nese"] {
     background: var(--tag-bg);
     color: var(--tag-fg);
     border-color: var(--tag-border);
-  }
-
-  .inline-select[data-tag="referent"] {
-    background: var(--autonom-bg);
-    color: var(--autonom-fg);
-    border-color: var(--autonom-border);
   }
 
   .row-actions {
@@ -1280,6 +1281,11 @@
     font-weight: 650;
   }
 
+  .badge-referent {
+    background: var(--referent-bg);
+    color: var(--referent-fg);
+  }
+
   .badge-autonom {
     background: var(--autonom-bg);
     color: var(--autonom-fg);
@@ -1303,11 +1309,6 @@
   .badge-tag {
     background: var(--tag-bg);
     color: var(--tag-fg);
-  }
-
-  .badge-tag-referent {
-    background: var(--autonom-bg);
-    color: var(--autonom-fg);
   }
 
   .badge-prev {

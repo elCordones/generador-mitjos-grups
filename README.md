@@ -9,7 +9,7 @@ Encara que l'obris des de GitHub Pages o des d'una carpeta local al teu ordinado
 
 ## Funcionalitats principals
 1. **Equilibri entre sexes** (`Nena` / `Nen` / `Altre`).
-2. **Equilibri d'autonomia i suports**: 3 nivells (`Autònom/a`, `Ajuda puntual`, `Necessita suport`) i etiquetes pedagògiques opcionals (`Referent positiu`, `Poc autònom (no NESE)`, `Atenció / Impulsivitat`, `Vetlladora`, `Nouvingut/da`, `NESE`), amb opció d'agrupar l'alumnat amb vetlladora al mateix mig grup.
+2. **Equilibri d'autonomia i etiquetes**: 4 nivells d'autonomia (`✦ Referent positiu`, `★ Autònom/a`, `◐ Ajuda puntual`, `✚ Poc autònom / Suport`) i etiquetes independents (`NESE`, `Vetllador/a`, `Nouvingut/da`), amb opció d'agrupar l'alumnat amb vetllador/a al mateix mig grup.
 3. **Renovació trimestral i Matriu del curs**: Minimitza repeticions respecte al trimestre anterior (~50% de barreja òptima), evita repeticions acumulades al 3r trimestre i mostra una matriu N×N de coincidències del curs.
 4. **Relacions (`No junts` i `Anar junts`)**: Separa incompatibilitats (amb detecció de cicles impossibles en 2 grups) i manté juntes les parelles amb afinitat.
 5. **Edició ràpida i ajust manual**: Botons d'un sol clic per editar la llista, importació del trimestre anterior enganxant els 2 blocs (`A` i `B`), arrossegar o intercanviar alumnes amb **previsualització d'impacte en directe** i botó **↩ Desfés**.

@@ -123,9 +123,10 @@
         <div class="field-group">
           <label for="new-autonomy">Autonomia</label>
           <select id="new-autonomy" name="autonomy">
-            <option value="autonom">Autònom/a</option>
-            <option value="puntual">Ajuda puntual</option>
-            <option value="suport">Necessita suport</option>
+            <option value="referent">✦ Referent positiu</option>
+            <option value="autonom" selected>★ Autònom/a</option>
+            <option value="puntual">◐ Ajuda puntual</option>
+            <option value="suport">✚ Poc autònom / Suport</option>
           </select>
         </div>
         <div class="field-group">
@@ -140,12 +141,9 @@
           <label for="new-tag">Etiqueta</label>
           <select id="new-tag" name="tag">
             <option value="">Cap</option>
-            <option value="referent">Referent positiu</option>
-            <option value="suport_no_nese">Poc autònom (no NESE)</option>
-            <option value="atencio">Atenció / Impulsivitat</option>
-            <option value="vetlladora">Vetlladora</option>
-            <option value="nouvingut">Nouvingut/da</option>
             <option value="nese">NESE</option>
+            <option value="vetlladora">Vetllador/a</option>
+            <option value="nouvingut">Nouvingut/da</option>
           </select>
         </div>
         <div class="field-submit">
@@ -264,7 +262,7 @@
             </label>
             <label class="checkbox-control">
               <input id="together-vetlladora" type="checkbox" />
-              <span>Agrupa l'alumnat amb etiqueta <strong>Vetlladora</strong> al mateix mig grup (si n'hi ha més d'un)</span>
+              <span>Agrupa l'alumnat amb etiqueta <strong>Vetllador/a</strong> al mateix mig grup (si n'hi ha més d'un)</span>
             </label>
           </div>
         </details>
@@ -363,7 +361,7 @@
       <div class="dialog-body">
         <p class="dialog-help">
           Pots copiar cel·les directament des de <strong>Google Sheets</strong>, Excel o Esfer@ i enganxar-les aquí (un alumne per línia). Columnes opcionals separades per tabulació, <code>;</code> o <code>,</code>:<br />
-          <code>Nom; Sexe (Nena/Nen/Altre); Autonomia (Autònom/Puntual/Suport); Trim. ant. (A/B); Etiqueta (Referent/Poc autònom/Atenció/Vetlladora/Nouvingut/NESE)</code>
+          <code>Nom; Sexe (Nena/Nen/Altre); Autonomia (Referent/Autònom/Puntual/Suport); Trim. ant. (A/B); Etiqueta (NESE/Vetllador/a/Nouvingut)</code>
         </p>
         <div class="field-group">
           <label for="paste-textarea">Llistat d'alumnes</label>
@@ -625,7 +623,7 @@
         <h3>3. Criteris pedagògics i relacions</h3>
         <ul>
           <li><strong>Relacions (No junts / Anar junts):</strong> Les incompatibilitats (<code>≠</code>) tenen prioritat màxima (i s'avisa si hi ha un cicle impossible en 2 grups); les afinitats (<code>🤝</code>) mantenen juntes parelles concretes.</li>
-          <li><strong>Equilibri i etiquetes:</strong> Reparteix equitativament sexes, autonomia (<code>★</code> Autònom, <code>◐</code> Puntual, <code>✚</code> Suport) i etiquetes pedagògiques (<em>Referent positiu</em>, <em>Poc autònom (no NESE)</em>, <em>Atenció / Impulsivitat</em>, <em>Vetlladora</em>, <em>Nouvingut/da</em>, <em>NESE</em>). A <em>Ajustos avançats</em> pots marcar agrupar els alumnes amb Vetlladora al mateix grup.</li>
+          <li><strong>Equilibri i etiquetes:</strong> Reparteix equitativament sexes, els 4 nivells d'autonomia (<code>✦</code> Referent positiu, <code>★</code> Autònom/a, <code>◐</code> Ajuda puntual, <code>✚</code> Poc autònom / Suport) i les etiquetes independents d'autonomia (<em>NESE</em>, <em>Vetllador/a</em>, <em>Nouvingut/da</em>). A <em>Ajustos avançats</em> pots marcar agrupar els alumnes amb Vetllador/a al mateix grup.</li>
         </ul>
 
         <h3>4. Generació, ajust manual i Google Sheets</h3>

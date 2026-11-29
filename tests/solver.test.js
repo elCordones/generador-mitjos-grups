@@ -52,14 +52,14 @@ test('equilibra sexe, autonomia, mida i barreja amb trimestre anterior en classe
   assert.ok(B.fromPrevB >= 5 && B.fromPrevB <= 7);
 });
 
-test('respecta afinitats ("Anar junts"), equilibra noves etiquetes i agrupa Vetlladora si està activat', () => {
+test('respecta afinitats ("Anar junts"), equilibra els 4 nivells d\'autonomia (inclòs Referent) i agrupa Vetllador/a si està activat', () => {
   const students = buildSampleStudents(16);
   students[0].tag = 'vetlladora';
   students[7].tag = 'vetlladora';
-  students[3].tag = 'referent';
-  students[4].tag = 'referent';
-  students[5].tag = 'suport_no_nese';
-  students[6].tag = 'suport_no_nese';
+  students[3].autonomy = 'referent';
+  students[4].autonomy = 'referent';
+  students[5].tag = 'nese';
+  students[6].tag = 'nese';
   const affinities = [['s2', 's10']];
   const incompatibilities = [['s2', 's3']];
 
@@ -76,8 +76,8 @@ test('respecta afinitats ("Anar junts"), equilibra noves etiquetes i agrupa Vetl
   assert.equal(inA.has('s1'), inA.has('s8'));
   assert.equal(res.evaluation.stats.A.referent, 1);
   assert.equal(res.evaluation.stats.B.referent, 1);
-  assert.equal(res.evaluation.stats.A.suport_no_nese, 1);
-  assert.equal(res.evaluation.stats.B.suport_no_nese, 1);
+  assert.equal(res.evaluation.stats.A.nese, 1);
+  assert.equal(res.evaluation.stats.B.nese, 1);
 });
 
 test('respecta alumnes fixats manualment a A i B', () => {
@@ -156,19 +156,19 @@ test('parsePastedLine i matchPrevGroupBlocks funcionen amb Google Sheets / accen
     prevGroup: 'A',
     tag: 'vetlladora'
   });
-  assert.deepEqual(parsePastedLine('Abril; Nena; Autònom; A; Referent positiu'), {
+  assert.deepEqual(parsePastedLine('Abril; Nena; Referent positiu; A;'), {
     name: 'Abril',
     gender: 'F',
-    autonomy: 'autonom',
+    autonomy: 'referent',
     prevGroup: 'A',
-    tag: 'referent'
+    tag: ''
   });
-  assert.deepEqual(parsePastedLine('Laia; Nena; Suport; B; Poc autònom (no NESE)'), {
+  assert.deepEqual(parsePastedLine('Laia; Nena; Poc autònom; B; NESE'), {
     name: 'Laia',
     gender: 'F',
     autonomy: 'suport',
     prevGroup: 'B',
-    tag: 'suport_no_nese'
+    tag: 'nese'
   });
 
   const students = [
@@ -198,7 +198,7 @@ test('formatGroupsForSheets genera TSV en 2 columnes o taula completa respectant
   assert.equal(cols, 'Grup A\tGrup B\nAbril\tBiel');
 
   const tableFull = formatGroupsForSheets(cls, 'table');
-  assert.ok(tableFull.includes('Necessita suport'));
+  assert.ok(tableFull.includes('Poc autònom / Suport'));
   assert.ok(tableFull.includes('NESE'));
 
   cls.publicView = true;

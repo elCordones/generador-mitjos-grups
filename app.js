@@ -5,10 +5,13 @@
   const THEME_KEY = 'mitjos_grups_theme_v1';
 
   const AUTONOMY_META = {
-    autonom: { label: 'Autònom/a', short: 'Autònom', icon: '★', score: 2, order: 0 },
-    puntual: { label: 'Ajuda puntual', short: 'Puntual', icon: '◐', score: 1, order: 1 },
-    suport: { label: 'Necessita suport', short: 'Suport', icon: '✚', score: 0, order: 2 }
+    referent: { label: 'Referent positiu', short: 'Referent', icon: '✦', score: 3, order: 0 },
+    autonom: { label: 'Autònom/a', short: 'Autònom', icon: '★', score: 2, order: 1 },
+    puntual: { label: 'Ajuda puntual', short: 'Puntual', icon: '◐', score: 1, order: 2 },
+    suport: { label: 'Poc autònom / Suport', short: 'Suport', icon: '✚', score: 0, order: 3 }
   };
+
+  const AUTONOMY_KEYS = ['referent', 'autonom', 'puntual', 'suport'];
 
   const GENDER_META = {
     F: { label: 'Nena', short: 'Nena' },
@@ -18,15 +21,12 @@
 
   const TAG_META = {
     '': { label: 'Cap', short: '' },
-    referent: { label: 'Referent positiu', short: 'Referent' },
-    suport_no_nese: { label: 'Poc autònom (no NESE)', short: 'Poc autònom' },
-    atencio: { label: 'Atenció / Impulsivitat', short: 'Atenció' },
-    vetlladora: { label: 'Vetlladora', short: 'Vetlladora' },
-    nouvingut: { label: 'Nouvingut/da', short: 'Nouvingut/da' },
-    nese: { label: 'NESE', short: 'NESE' }
+    nese: { label: 'NESE', short: 'NESE' },
+    vetlladora: { label: 'Vetllador/a', short: 'Vetllador/a' },
+    nouvingut: { label: 'Nouvingut/da', short: 'Nouvingut/da' }
   };
 
-  const TAG_KEYS = ['referent', 'suport_no_nese', 'atencio', 'vetlladora', 'nouvingut', 'nese'];
+  const TAG_KEYS = ['nese', 'vetlladora', 'nouvingut'];
 
   const PRESETS = {
     balanced: { gender: 500, autonomy: 500, history: 100 },
@@ -263,7 +263,7 @@
     );
 
     const makeGroupStats = () => {
-      const base = { total: 0, F: 0, M: 0, X: 0, autonom: 0, puntual: 0, suport: 0, supportScore: 0, fromPrevA: 0, fromPrevB: 0 };
+      const base = { total: 0, F: 0, M: 0, X: 0, referent: 0, autonom: 0, puntual: 0, suport: 0, supportScore: 0, fromPrevA: 0, fromPrevB: 0 };
       for (const k of TAG_KEYS) base[k] = 0;
       return base;
     };
@@ -281,15 +281,10 @@
       else if (s.gender === 'M') g.M++;
       else g.X++;
 
-      if (s.autonomy === 'autonom') {
-        g.autonom++;
-        g.supportScore += 2;
-      } else if (s.autonomy === 'puntual') {
-        g.puntual++;
-        g.supportScore += 1;
-      } else {
-        g.suport++;
-      }
+      const aMeta = AUTONOMY_META[s.autonomy] || AUTONOMY_META.autonom;
+      const aKey = AUTONOMY_META[s.autonomy] ? s.autonomy : 'autonom';
+      g[aKey]++;
+      g.supportScore += aMeta.score;
 
       if (immediateGroupOf[i] === 'A') g.fromPrevA++;
       else if (immediateGroupOf[i] === 'B') g.fromPrevB++;
@@ -382,11 +377,10 @@
       Math.pow(stats.A.M - stats.B.M, 2) +
       Math.pow(stats.A.X - stats.B.X, 2);
 
-    const autonomyDiffSq =
-      Math.pow(stats.A.autonom - stats.B.autonom, 2) +
-      Math.pow(stats.A.puntual - stats.B.puntual, 2) +
-      Math.pow(stats.A.suport - stats.B.suport, 2) +
-      0.4 * Math.pow(stats.A.supportScore - stats.B.supportScore, 2);
+    let autonomyDiffSq = 0.4 * Math.pow(stats.A.supportScore - stats.B.supportScore, 2);
+    for (const k of AUTONOMY_KEYS) {
+      autonomyDiffSq += Math.pow(stats.A[k] - stats.B[k], 2);
+    }
 
     let tagBalancePenalty = 0;
     for (const k of TAG_KEYS) {
@@ -490,8 +484,9 @@
     }
 
     const genderCode = students.map((s) => (s.gender === 'F' ? 0 : s.gender === 'M' ? 1 : 2));
-    const autoCode = students.map((s) => (s.autonomy === 'autonom' ? 0 : s.autonomy === 'puntual' ? 1 : 2));
-    const autoScore = students.map((s) => (s.autonomy === 'autonom' ? 2 : s.autonomy === 'puntual' ? 1 : 0));
+    const autoIndexByKey = new Map(AUTONOMY_KEYS.map((k, idx) => [k, idx]));
+    const autoCode = students.map((s) => autoIndexByKey.get(s.autonomy) ?? 1);
+    const autoScore = students.map((s) => (AUTONOMY_META[s.autonomy] || AUTONOMY_META.autonom).score);
     const tagIndexByKey = new Map(TAG_KEYS.map((k, idx) => [k, idx + 1]));
     const vetIdx = tagIndexByKey.get('vetlladora');
     const tagCode = students.map((s) => tagIndexByKey.get(s.tag) || 0);
@@ -500,7 +495,7 @@
     function fastCost(assign) {
       let cA = 0, cB = 0;
       const gA = [0, 0, 0], gB = [0, 0, 0];
-      const aA = [0, 0, 0], aB = [0, 0, 0];
+      const aA = [0, 0, 0, 0], aB = [0, 0, 0, 0];
       const tA = new Int16Array(numTagSlots);
       const tB = new Int16Array(numTagSlots);
       let sA = 0, sB = 0;
@@ -567,6 +562,7 @@
         (aA[0] - aB[0]) * (aA[0] - aB[0]) +
         (aA[1] - aB[1]) * (aA[1] - aB[1]) +
         (aA[2] - aB[2]) * (aA[2] - aB[2]) +
+        (aA[3] - aB[3]) * (aA[3] - aB[3]) +
         0.4 * (sA - sB) * (sA - sB);
 
       let tagPen = 0;
@@ -753,7 +749,8 @@
     let autonomy = 'autonom';
     if (parts[2]) {
       const a = parts[2].toLowerCase();
-      if (/suport|ajuda freq|molta|no aut[oò]nom|baix|3|alt/.test(a)) autonomy = 'suport';
+      if (/referent|model/.test(a)) autonomy = 'referent';
+      else if (/suport|ajuda freq|molta|no aut[oò]nom|poc aut|baix|3|alt/.test(a)) autonomy = 'suport';
       else if (/puntual|semi|mitj|2|moder/.test(a)) autonomy = 'puntual';
       else autonomy = 'autonom';
     }
@@ -770,9 +767,6 @@
       const t = parts[4].toLowerCase();
       if (/vetlla/.test(t)) tag = 'vetlladora';
       else if (/nouv/.test(t)) tag = 'nouvingut';
-      else if (/poc aut|no.?nese|suport_no|seguim/.test(t)) tag = 'suport_no_nese';
-      else if (/referent|model/.test(t)) tag = 'referent';
-      else if (/atenci|impuls|concentr/.test(t)) tag = 'atencio';
       else if (/nese|nee/.test(t)) tag = 'nese';
     }
 
@@ -909,25 +903,25 @@
 
   function createDemoClass() {
     const rawStudents = [
-      ['Abril Casals', 'F', 'autonom', 'A', 'referent'],
+      ['Abril Casals', 'F', 'referent', 'A', ''],
       ['Biel Puigvert', 'M', 'autonom', 'A', ''],
       ['Carla Masó', 'F', 'puntual', 'A', ''],
       ['Dídac Riera', 'M', 'suport', 'A', 'vetlladora'],
       ['Emma Torrents', 'F', 'autonom', 'A', ''],
-      ['Ferran Vila', 'M', 'puntual', 'A', 'atencio'],
+      ['Ferran Vila', 'M', 'puntual', 'A', ''],
       ['Gala Domènech', 'F', 'suport', 'A', 'nese'],
       ['Hugo Sánchez', 'M', 'autonom', 'A', ''],
       ['Ivet Corominas', 'F', 'puntual', 'A', ''],
       ['Jan Pla', 'M', 'puntual', 'A', ''],
-      ['Laia Soler', 'F', 'suport', 'A', 'suport_no_nese'],
+      ['Laia Soler', 'F', 'suport', 'A', ''],
       ['Marc Fàbregas', 'M', 'puntual', 'A', ''],
-      ['Martina Serra', 'F', 'autonom', 'B', 'referent'],
+      ['Martina Serra', 'F', 'referent', 'B', ''],
       ['Nil Roca', 'M', 'autonom', 'B', ''],
       ['Ona Vallès', 'F', 'puntual', 'B', ''],
       ['Pau Oliveras', 'M', 'suport', 'B', 'nese'],
       ['Queralt Prat', 'F', 'autonom', 'B', ''],
-      ['Roc Giménez', 'M', 'puntual', 'B', 'atencio'],
-      ['Sara López', 'F', 'suport', 'B', 'suport_no_nese'],
+      ['Roc Giménez', 'M', 'puntual', 'B', ''],
+      ['Sara López', 'F', 'suport', 'B', ''],
       ['Ton Busquets', 'M', 'autonom', 'B', ''],
       ['Úrsula Ferrer', 'F', 'puntual', 'B', ''],
       ['Víctor Comas', 'M', 'puntual', 'B', ''],
@@ -994,6 +988,16 @@
       ...(cls.weights || {})
     };
     for (const s of cls.students || []) {
+      if (s.tag === 'referent') {
+        s.autonomy = 'referent';
+        s.tag = '';
+      } else if (s.tag === 'suport_no_nese') {
+        s.autonomy = 'suport';
+        s.tag = '';
+      } else if (s.tag === 'atencio') {
+        s.tag = '';
+      }
+      if (!AUTONOMY_META[s.autonomy]) s.autonomy = 'autonom';
       if (s.tag === undefined) s.tag = '';
       if (s.pin === undefined) s.pin = '';
       if (s.prevGroup === undefined) s.prevGroup = '';
@@ -1318,6 +1322,7 @@
     const fCount = s.filter((x) => x.gender === 'F').length;
     const mCount = s.filter((x) => x.gender === 'M').length;
     const xCount = s.filter((x) => x.gender === 'X').length;
+    const rCount = s.filter((x) => x.autonomy === 'referent').length;
     const aCount = s.filter((x) => x.autonomy === 'autonom').length;
     const pCount = s.filter((x) => x.autonomy === 'puntual').length;
     const sCount = s.filter((x) => x.autonomy === 'suport').length;
@@ -1326,7 +1331,7 @@
     const chips = [
       `Total: <strong>${total}</strong>`,
       `Nenes: <strong>${fCount}</strong> · Nens: <strong>${mCount}</strong>${xCount ? ` · Altre: <strong>${xCount}</strong>` : ''}`,
-      `Autònoms: <strong>${aCount}</strong> · Puntual: <strong>${pCount}</strong> · Suport: <strong>${sCount}</strong>`,
+      `✦ Referents: <strong>${rCount}</strong> · ★ Autònoms: <strong>${aCount}</strong> · ◐ Puntual: <strong>${pCount}</strong> · ✚ Suport: <strong>${sCount}</strong>`,
       `Trim. ant.: <strong>${prevDefined}/${total}</strong>`
     ];
     el.classStatsBar.innerHTML = chips.map((html) => `<span class="stat-chip">${html}</span>`).join('');
@@ -1475,9 +1480,10 @@
         tdAuto.appendChild(
           buildSegGroup(
             [
+              ['referent', '✦', 'Referent positiu', 'referent'],
               ['autonom', '★', 'Autònom/a', 'autonom'],
               ['puntual', '◐', 'Ajuda puntual', 'puntual'],
-              ['suport', '✚', 'Necessita suport', 'suport']
+              ['suport', '✚', 'Poc autònom / Suport', 'suport']
             ],
             s.autonomy,
             `Autonomia de ${s.name}`,
@@ -1513,18 +1519,15 @@
           )
         );
 
-        // 5. Etiqueta pedagògica
+        // 5. Etiqueta (independent d'autonomia)
         const tdTag = document.createElement('td');
         tdTag.dataset.label = 'Etiqueta';
         const tagSel = buildSelect(
           [
             ['', '—'],
-            ['referent', 'Referent positiu'],
-            ['suport_no_nese', 'Poc autònom (no NESE)'],
-            ['atencio', 'Atenció / Impulsivitat'],
-            ['vetlladora', 'Vetlladora'],
-            ['nouvingut', 'Nouvingut/da'],
-            ['nese', 'NESE']
+            ['nese', 'NESE'],
+            ['vetlladora', 'Vetllador/a'],
+            ['nouvingut', 'Nouvingut/da']
           ],
           s.tag || '',
           `Etiqueta de ${s.name}`
@@ -1735,9 +1738,7 @@
     } else {
       const genderDiff = Math.max(Math.abs(stats.A.F - stats.B.F), Math.abs(stats.A.M - stats.B.M));
       const autoDiff = Math.max(
-        Math.abs(stats.A.autonom - stats.B.autonom),
-        Math.abs(stats.A.puntual - stats.B.puntual),
-        Math.abs(stats.A.suport - stats.B.suport)
+        ...AUTONOMY_KEYS.map((k) => Math.abs(stats.A[k] - stats.B[k]))
       );
       if (genderDiff > 1 || autoDiff > 1) {
         statusClass = 'status-warn';
@@ -1748,7 +1749,7 @@
     const pills = [
       `Incompatibilitats: ${conflicts.length === 0 ? '0 conflictes ✓' : `${conflicts.length} conflictes`}`,
       `Sexe: A(${stats.A.F}F/${stats.A.M}M) · B(${stats.B.F}F/${stats.B.M}M)`,
-      `Suports: A(${stats.A.autonom}★/${stats.A.puntual}◐/${stats.A.suport}✚) · B(${stats.B.autonom}★/${stats.B.puntual}◐/${stats.B.suport}✚)`
+      `Autonomia: A(${stats.A.referent}✦/${stats.A.autonom}★/${stats.A.puntual}◐/${stats.A.suport}✚) · B(${stats.B.referent}✦/${stats.B.autonom}★/${stats.B.puntual}◐/${stats.B.suport}✚)`
     ];
     if (cls.affinities.length > 0) {
       pills.push(`Junts: ${brokenAffinities.length === 0 ? 'Tots respectats ✓' : `${brokenAffinities.length} separats`}`);
@@ -1773,7 +1774,7 @@
     }
     const tags = [
       `Nenes: ${gStats.F} · Nens: ${gStats.M}${gStats.X ? ` · Altre: ${gStats.X}` : ''}`,
-      `★ ${gStats.autonom} · ◐ ${gStats.puntual} · ✚ ${gStats.suport}`
+      `✦ ${gStats.referent} · ★ ${gStats.autonom} · ◐ ${gStats.puntual} · ✚ ${gStats.suport}`
     ];
     if (hasPrevData) {
       tags.push(`Abans: ${gStats.fromPrevA} d'A · ${gStats.fromPrevB} de B`);
@@ -1820,9 +1821,7 @@
     const deltaRep = nextEval.totalRepeatedImmediatePairs - currentEval.totalRepeatedImmediatePairs;
     const nextGenderDiff = Math.max(Math.abs(nextEval.stats.A.F - nextEval.stats.B.F), Math.abs(nextEval.stats.A.M - nextEval.stats.B.M));
     const nextAutoDiff = Math.max(
-      Math.abs(nextEval.stats.A.autonom - nextEval.stats.B.autonom),
-      Math.abs(nextEval.stats.A.puntual - nextEval.stats.B.puntual),
-      Math.abs(nextEval.stats.A.suport - nextEval.stats.B.suport)
+      ...AUTONOMY_KEYS.map((k) => Math.abs(nextEval.stats.A[k] - nextEval.stats.B[k]))
     );
 
     const parts = [
@@ -1878,15 +1877,16 @@
       gBadge.textContent = GENDER_META[s.gender].short;
       badges.appendChild(gBadge);
 
-      const aMeta = AUTONOMY_META[s.autonomy];
+      const aKey = AUTONOMY_META[s.autonomy] ? s.autonomy : 'autonom';
+      const aMeta = AUTONOMY_META[aKey];
       const aBadge = document.createElement('span');
-      aBadge.className = `badge badge-${s.autonomy}`;
+      aBadge.className = `badge badge-${aKey}`;
       aBadge.textContent = `${aMeta.icon} ${aMeta.short}`;
       badges.appendChild(aBadge);
 
       if (s.tag && TAG_META[s.tag]) {
         const tBadge = document.createElement('span');
-        tBadge.className = s.tag === 'referent' ? 'badge badge-tag-referent' : 'badge badge-tag';
+        tBadge.className = 'badge badge-tag';
         tBadge.textContent = TAG_META[s.tag].short;
         badges.appendChild(tBadge);
       }

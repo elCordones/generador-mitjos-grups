@@ -7,7 +7,7 @@
 - **Criteris pedagògics i algorítmics**:
   1. **Relacions (`Incompatibilitats` i `Afinitats`)**: Prioritat màxima per separar parelles incompatibles (`≠ No junts`, amb detector de cicles senars impossibles en 2 grups) i respectar parelles que convé que vagin juntes (`🤝 Anar junts`, ex. nouvingut amb referent).
   2. **Equilibri de gènere/sexe**: Distribució equitativa de nenes, nens i altre entre Grup A i Grup B.
-  3. **Equilibri d'autonomia i suports**: Classificació en 3 nivells (`Autònom/a`, `Ajuda puntual`, `Necessita suport`) i etiquetes pedagògiques opcionals (`Referent positiu`, `Poc autònom (no NESE)`, `Atenció / Impulsivitat`, `Vetlladora`, `Nouvingut/da`, `NESE`), amb opció d'agrupar l'alumnat amb `Vetlladora` al mateix mig grup.
+  3. **Equilibri d'autonomia i suports**: Classificació en 4 nivells d'autonomia (`✦ Referent positiu`, `★ Autònom/a`, `◐ Ajuda puntual`, `✚ Poc autònom / Suport`) i 3 etiquetes independents (`NESE`, `Vetllador/a`, `Nouvingut/da`), amb opció d'agrupar l'alumnat amb `Vetllador/a` al mateix mig grup.
   4. **No repetició amb trimestres anteriors i Matriu del curs**: Matriu de coincidències ponderada (~50% renovació òptima respecte al trimestre anterior + historial complet per al 3r trimestre) i visualitzador en matriu N×N del curs.
   5. **Ajust manual intel·ligent**: Edició ràpida en 1 clic a la taula, fixació (`A`/`B`), arrossegar i deixar anar, botó `Canvia` amb previsualització d'impacte en directe i `↩ Desfés`.
   6. **Privacitat i connexió Google Sheets**: Selector de tema (`Dispositiu / Clar / Fosc`), `Mode pissarra / porta` (oculta etiquetes internes en pantalla, impressió i exportació) i exportació/còpia TSV directa per a Google Sheets (2 columnes A | B o taula completa).
