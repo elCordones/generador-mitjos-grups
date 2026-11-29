@@ -281,10 +281,10 @@
       else if (s.gender === 'M') g.M++;
       else g.X++;
 
-      const aMeta = AUTONOMY_META[s.autonomy] || AUTONOMY_META.autonom;
-      const aKey = AUTONOMY_META[s.autonomy] ? s.autonomy : 'autonom';
-      g[aKey]++;
-      g.supportScore += aMeta.score;
+      if (s.autonomy && AUTONOMY_META[s.autonomy]) {
+        g[s.autonomy]++;
+        g.supportScore += AUTONOMY_META[s.autonomy].score;
+      }
 
       if (immediateGroupOf[i] === 'A') g.fromPrevA++;
       else if (immediateGroupOf[i] === 'B') g.fromPrevB++;
@@ -485,8 +485,8 @@
 
     const genderCode = students.map((s) => (s.gender === 'F' ? 0 : s.gender === 'M' ? 1 : 2));
     const autoIndexByKey = new Map(AUTONOMY_KEYS.map((k, idx) => [k, idx]));
-    const autoCode = students.map((s) => autoIndexByKey.get(s.autonomy) ?? 1);
-    const autoScore = students.map((s) => (AUTONOMY_META[s.autonomy] || AUTONOMY_META.autonom).score);
+    const autoCode = students.map((s) => (autoIndexByKey.has(s.autonomy) ? autoIndexByKey.get(s.autonomy) : -1));
+    const autoScore = students.map((s) => (AUTONOMY_META[s.autonomy] ? AUTONOMY_META[s.autonomy].score : 0));
     const tagIndexByKey = new Map(TAG_KEYS.map((k, idx) => [k, idx + 1]));
     const vetIdx = tagIndexByKey.get('vetlladora');
     const tagCode = students.map((s) => tagIndexByKey.get(s.tag) || 0);
@@ -504,13 +504,13 @@
         if (assign[i] === 0) {
           cA++;
           gA[genderCode[i]]++;
-          aA[autoCode[i]]++;
+          if (autoCode[i] >= 0) aA[autoCode[i]]++;
           tA[tagCode[i]]++;
           sA += autoScore[i];
         } else {
           cB++;
           gB[genderCode[i]]++;
-          aB[autoCode[i]]++;
+          if (autoCode[i] >= 0) aB[autoCode[i]]++;
           tB[tagCode[i]]++;
           sB += autoScore[i];
         }
@@ -848,7 +848,7 @@
           label,
           s.name,
           GENDER_META[s.gender].label,
-          AUTONOMY_META[s.autonomy].label,
+          AUTONOMY_META[s.autonomy]?.label || 'Sense definir',
           s.prevGroup ? `Grup ${s.prevGroup}` : 'Cap',
           TAG_META[s.tag || '']?.label || 'Cap'
         ]);
@@ -997,7 +997,8 @@
       } else if (s.tag === 'atencio') {
         s.tag = '';
       }
-      if (!AUTONOMY_META[s.autonomy]) s.autonomy = 'autonom';
+      if (s.autonomy && !AUTONOMY_META[s.autonomy]) s.autonomy = '';
+      if (s.autonomy === undefined) s.autonomy = '';
       if (s.tag === undefined) s.tag = '';
       if (s.pin === undefined) s.pin = '';
       if (s.prevGroup === undefined) s.prevGroup = '';
@@ -1344,7 +1345,7 @@
     if (sortBy === 'name') {
       list = list.slice().sort((a, b) => a.name.localeCompare(b.name, 'ca'));
     } else if (sortBy === 'autonomy') {
-      list = list.slice().sort((a, b) => AUTONOMY_META[a.autonomy].order - AUTONOMY_META[b.autonomy].order || a.name.localeCompare(b.name, 'ca'));
+      list = list.slice().sort((a, b) => (AUTONOMY_META[a.autonomy]?.order ?? 99) - (AUTONOMY_META[b.autonomy]?.order ?? 99) || a.name.localeCompare(b.name, 'ca'));
     } else if (sortBy === 'gender') {
       list = list.slice().sort((a, b) => a.gender.localeCompare(b.gender) || a.name.localeCompare(b.name, 'ca'));
     } else if (sortBy === 'prevGroup') {
@@ -1485,10 +1486,10 @@
               ['puntual', '◐', 'Ajuda puntual', 'puntual'],
               ['suport', '✚', 'Poc autònom / Suport', 'suport']
             ],
-            s.autonomy,
+            s.autonomy || '',
             `Autonomia de ${s.name}`,
             (val) => {
-              s.autonomy = val;
+              s.autonomy = s.autonomy === val ? '' : val;
               saveState();
               renderClassStats(cls);
               renderStudentsTable(cls);
@@ -1877,12 +1878,13 @@
       gBadge.textContent = GENDER_META[s.gender].short;
       badges.appendChild(gBadge);
 
-      const aKey = AUTONOMY_META[s.autonomy] ? s.autonomy : 'autonom';
-      const aMeta = AUTONOMY_META[aKey];
-      const aBadge = document.createElement('span');
-      aBadge.className = `badge badge-${aKey}`;
-      aBadge.textContent = `${aMeta.icon} ${aMeta.short}`;
-      badges.appendChild(aBadge);
+      if (s.autonomy && AUTONOMY_META[s.autonomy]) {
+        const aMeta = AUTONOMY_META[s.autonomy];
+        const aBadge = document.createElement('span');
+        aBadge.className = `badge badge-${s.autonomy}`;
+        aBadge.textContent = `${aMeta.icon} ${aMeta.short}`;
+        badges.appendChild(aBadge);
+      }
 
       if (s.tag && TAG_META[s.tag]) {
         const tBadge = document.createElement('span');
@@ -2315,7 +2317,7 @@
             label,
             s.name,
             GENDER_META[s.gender].label,
-            AUTONOMY_META[s.autonomy].label,
+            AUTONOMY_META[s.autonomy]?.label || 'Sense definir',
             s.prevGroup ? `Grup ${s.prevGroup}` : 'Cap',
             TAG_META[s.tag || '']?.label || 'Cap'
           ]);

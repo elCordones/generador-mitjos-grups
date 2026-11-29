@@ -94,8 +94,10 @@ test('respecta alumnes fixats manualment a A i B', () => {
   assert.equal(res.groupBIds.length, 10);
 });
 
-test('gestiona classes senars (23 alumnes) sense errors', () => {
+test('gestiona classes senars (23 alumnes) i alumnes amb autonomia sense definir sense errors', () => {
   const students = buildSampleStudents(23);
+  students[0].autonomy = '';
+  students[1].autonomy = '';
   const res = solveHalfGroups(students, [['s1', 's2']], [], { seed: 99 });
   assert.equal(res.groupAIds.length + res.groupBIds.length, 23);
   assert.equal(Math.abs(res.groupAIds.length - res.groupBIds.length), 1);

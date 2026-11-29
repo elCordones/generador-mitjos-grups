@@ -25,7 +25,7 @@
 - **Estat general**: Funcional, responsiu i verificat.
 - **Funcionalitats completades**:
   - [x] Motor d'optimització amb incompatibilitats, afinitats (`Anar junts`), sexe, autonomia, etiquetes (`Vetlladora`/`Nouvingut`/`NESE`) i historial multi-trimestre.
-  - [x] Edició ràpida en 1 clic (`seg-group`), importació del trimestre anterior en 2 blocs (`A` i `B`), enganxat des de Google Sheets/Excel/Esfer@ i matriu visual de coincidències del curs.
+  - [x] Edició ràpida en 1 clic (`seg-group`) amb possibilitat de desmarcar la icona d'autonomia activa (`Sense definir`), importació del trimestre anterior en 2 blocs (`A` i `B`), enganxat des de Google Sheets/Excel/Esfer@ i matriu visual de coincidències del curs.
   - [x] Previsualització d'impacte en directe en intercanviar alumnes + `↩ Desfés` (fins a 20 passos).
   - [x] `Mode pissarra / porta` per ocultar dades sensibles en projectar o imprimir.
   - [x] Exportació / còpia directa en format TSV per a Google Sheets (2 columnes paral·leles o taula completa), CSV, text i JSON.
