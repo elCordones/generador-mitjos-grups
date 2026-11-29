@@ -22,7 +22,10 @@
   - `PROJECT_STATUS.md`: Documentació viva de seguiment i continuïtat.
 
 ## 2. Estat Actual i Punt de Control (Darrera sessió: 2026-11-29)
-- **Estat general**: Funcional, responsiu i verificat.
+- **Estat general**: Funcional, responsiu, verificat i publicat a GitHub + GitHub Pages.
+- **Publicació**:
+  - Repositori: `https://github.com/elCordones/generador-mitjos-grups` (branca `main`)
+  - Web pública (100% client-side): `https://elcordones.github.io/generador-mitjos-grups/`
 - **Funcionalitats completades**:
   - [x] Motor d'optimització amb incompatibilitats, afinitats (`Anar junts`), sexe, autonomia, etiquetes (`Vetlladora`/`Nouvingut`/`NESE`) i historial multi-trimestre.
   - [x] Edició ràpida en 1 clic (`seg-group`) amb possibilitat de desmarcar la icona d'autonomia activa (`Sense definir`), importació del trimestre anterior en 2 blocs (`A` i `B`), enganxat des de Google Sheets/Excel/Esfer@ i matriu visual de coincidències del curs.
@@ -33,9 +36,10 @@
   - [x] Diàleg d'ajuda ampliat amb guia breu de totes les funcionalitats.
   - [x] Validació amb 9 proves unitàries a `tests/solver.test.js` i verificació a Chrome headless (320px, 768px, 1024px, 1440px: 0 desbordaments, 0 excepcions).
 - **Punt exacte on ens hem quedat**:
-  - Totes les millores sol·licitades implementades i verificades.
+  - Sessió tancada amb el projecte complet, verificat i desplegat a GitHub i GitHub Pages.
 - **Decisions tècniques i incidències conegudes**:
-  - Compatible amb obertura directa via `file://` (sense dependències externes ni CORS de mòduls ES).
+  - Compatible amb obertura directa via `file://` (sense dependències externes ni CORS de mòduls ES) i via GitHub Pages (100% client-side en local al navegador).
+  - En equips Windows on l'extensió `.html` apunti a un Edge eliminat, obrir `index.html` amb Chrome, Brave o Firefox.
 
 ## 3. Full de Ruta d'Implementació (Roadmap / Propers Passos)
 - **Millores futures i backlog**:
