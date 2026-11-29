@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Mitjos Grups · Desdoblaments de Primària</title>
+  <meta name="description" content="Aplicació 100% local per generar mitjos grups de desdoblament equilibrats per sexe, autonomia, historial de trimestres, incompatibilitats i afinitats." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('mitjos_grups_theme_v1') || 'system';
+        document.documentElement.dataset.theme = (t === 'light' || t === 'dark') ? t : 'system';
+      } catch (_) {}
+    })();
+  </script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Vés al contingut principal</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <rect x="2" y="4" width="12" height="24" rx="3" fill="currentColor" opacity="0.9" />
+            <rect x="18" y="4" width="12" height="24" rx="3" stroke="currentColor" stroke-width="2.4" />
+            <path d="M12 16h8M17 13l3 3-3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div>
+          <h1>Generador de Mitjos Grups</h1>
+          <p class="brand-subtitle">Desdoblaments trimestrals de Primària · Inspirat en GeCo</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="privacy-pill" title="Totes les dades es guarden exclusivament al navegador (localStorage). Cap dada viatja per internet.">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd" />
+          </svg>
+          <span>100% Local · Privacitat total</span>
+        </div>
+
+        <div class="class-switcher">
+          <label for="class-select" class="sr-only">Classe actual</label>
+          <select id="class-select" aria-label="Selecciona la classe"></select>
+          <button type="button" id="btn-new-class" class="btn btn-secondary btn-sm" title="Crea una nova classe">+ Classe</button>
+          <button type="button" id="btn-rename-class" class="btn btn-ghost btn-sm" title="Canvia el nom de la classe actual" aria-label="Reanomena la classe actual">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+            </svg>
+          </button>
+          <button type="button" id="btn-delete-class" class="btn btn-ghost btn-sm btn-danger-text" title="Elimina la classe actual" aria-label="Elimina la classe actual">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="header-actions">
+          <label for="theme-select" class="sr-only">Tema visual</label>
+          <select id="theme-select" class="theme-select" aria-label="Tema visual" title="Canvia entre mode clar, fosc o del dispositiu">
+            <option value="system">Tema: Dispositiu</option>
+            <option value="light">Tema: Clar</option>
+            <option value="dark">Tema: Fosc</option>
+          </select>
+          <button type="button" id="btn-load-demo" class="btn btn-secondary btn-sm">Carrega exemple</button>
+          <button type="button" id="btn-backup" class="btn btn-secondary btn-sm">Còpia JSON</button>
+          <button type="button" id="btn-help" class="btn btn-ghost btn-sm" aria-label="Com funciona l'aplicació">? Ajuda</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Pestanyes mòbils / tauleta -->
+  <nav class="mobile-tabs" aria-label="Navegació per seccions">
+    <button type="button" id="tab-students" class="mobile-tab is-active" aria-pressed="true">
+      1. Alumnat <span id="tab-students-count" class="count-pill">0</span>
+    </button>
+    <button type="button" id="tab-groups" class="mobile-tab" aria-pressed="false">
+      2. Mitjos grups
+    </button>
+  </nav>
+
+  <main id="main-content" class="app-main" data-mobile-view="students">
+    <!-- PANELL ESQUERRE: ALUMNAT I RESTRICCIONS -->
+    <section class="panel panel-students" aria-labelledby="students-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="students-heading">1. Alumnat i criteris de la classe</h2>
+          <p class="panel-desc">Edició ràpida en 1 clic: sexe, autonomia, grup anterior, fixació i relacions.</p>
+        </div>
+        <div class="panel-toolbar-actions">
+          <button type="button" id="btn-paste-import" class="btn btn-secondary btn-sm">Enganxa llistat</button>
+          <button type="button" id="btn-prev-blocks" class="btn btn-secondary btn-sm" title="Enganxa directament les dues llistes del trimestre anterior">Trim. ant. (2 blocs)</button>
+          <button type="button" id="btn-incompatibilities" class="btn btn-secondary btn-sm">
+            Relacions <span id="incompat-count-badge" class="count-pill">0</span>
+          </button>
+          <button type="button" id="btn-history" class="btn btn-secondary btn-sm">
+            Historial <span id="history-count-badge" class="count-pill">0</span>
+          </button>
+          <button type="button" id="btn-matrix" class="btn btn-secondary btn-sm" title="Visualitza qui ha coincidit amb qui durant el curs">Matriu del curs</button>
+        </div>
+      </div>
+
+      <!-- Formulari ràpid d'alta -->
+      <form id="add-student-form" class="add-student-form" novalidate>
+        <div class="field-group field-name">
+          <label for="new-name">Nom i cognoms</label>
+          <input id="new-name" name="name" type="text" required placeholder="Ex: Laia Puigdomènech" autocomplete="off" />
+        </div>
+        <div class="field-group">
+          <label for="new-gender">Sexe</label>
+          <select id="new-gender" name="gender">
+            <option value="F">Nena</option>
+            <option value="M">Nen</option>
+            <option value="X">Altre</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="new-autonomy">Autonomia</label>
+          <select id="new-autonomy" name="autonomy">
+            <option value="autonom">Autònom/a</option>
+            <option value="puntual">Ajuda puntual</option>
+            <option value="suport">Necessita suport</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="new-prev">Trim. ant.</label>
+          <select id="new-prev" name="prevGroup">
+            <option value="">Cap / Nou</option>
+            <option value="A">Grup A</option>
+            <option value="B">Grup B</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="new-tag">Etiqueta</label>
+          <select id="new-tag" name="tag">
+            <option value="">Cap</option>
+            <option value="referent">Referent positiu</option>
+            <option value="suport_no_nese">Poc autònom (no NESE)</option>
+            <option value="atencio">Atenció / Impulsivitat</option>
+            <option value="vetlladora">Vetlladora</option>
+            <option value="nouvingut">Nouvingut/da</option>
+            <option value="nese">NESE</option>
+          </select>
+        </div>
+        <div class="field-submit">
+          <button type="submit" class="btn btn-primary">+ Afegeix</button>
+        </div>
+      </form>
+      <p id="add-student-error" class="form-error" role="alert" hidden></p>
+
+      <!-- Resum estadístic de la classe -->
+      <div id="class-stats-bar" class="class-stats-bar" aria-label="Resum estadístic de la classe"></div>
+
+      <!-- Barra de cerca i ordenació -->
+      <div class="list-controls">
+        <search class="search-box">
+          <label for="student-search" class="sr-only">Cerca alumne</label>
+          <input id="student-search" type="search" placeholder="Cerca alumne per nom..." />
+        </search>
+        <div class="sort-box">
+          <label for="student-sort">Ordena:</label>
+          <select id="student-sort">
+            <option value="added">Ordre d'entrada</option>
+            <option value="name">Nom (A-Z)</option>
+            <option value="autonomy">Autonomia</option>
+            <option value="gender">Sexe</option>
+            <option value="prevGroup">Trimestre anterior</option>
+          </select>
+        </div>
+        <button type="button" id="btn-clear-students" class="btn btn-ghost btn-sm btn-danger-text" title="Buida la llista d'alumnes d'aquesta classe">Buida llista</button>
+      </div>
+
+      <!-- Llista editable d'alumnes -->
+      <div id="students-list-container" class="students-list-container">
+        <div id="students-empty" class="empty-state" hidden>
+          <h3>Encara no hi ha alumnes en aquesta classe</h3>
+          <p>Pots afegir-ne un per un, enganxar una llista des de Google Sheets / Excel / Esfer@, o carregar un exemple complet.</p>
+          <div class="empty-actions">
+            <button type="button" id="btn-empty-paste" class="btn btn-secondary">Enganxa llistat</button>
+            <button type="button" id="btn-empty-demo" class="btn btn-primary">Carrega exemple de 4t A</button>
+          </div>
+        </div>
+
+        <div class="table-scroll" id="students-table-wrapper">
+          <table class="students-table">
+            <thead>
+              <tr>
+                <th scope="col">Alumne/a</th>
+                <th scope="col">Sexe</th>
+                <th scope="col">Autonomia</th>
+                <th scope="col" title="Mig grup del trimestre anterior">Trim. ant.</th>
+                <th scope="col">Etiqueta</th>
+                <th scope="col" title="Fixa manualment a un grup">Fixar</th>
+                <th scope="col">Relacions / Accions</th>
+              </tr>
+            </thead>
+            <tbody id="students-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANELL DRET: GENERADOR I MITJOS GRUPS -->
+    <section class="panel panel-generator" aria-labelledby="generator-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="generator-heading">2. Proposta de Mitjos Grups</h2>
+          <p class="panel-desc">Genera l'assignació òptima, previsualitza canvis i exporta a Google Sheets o PDF.</p>
+        </div>
+        <label class="public-mode-toggle" title="Oculta nivells d'autonomia, etiquetes i avisos interns per projectar a la pissarra o imprimir per a la porta d'aula">
+          <input id="public-view-toggle" type="checkbox" />
+          <span>Mode pissarra / porta</span>
+        </label>
+      </div>
+
+      <!-- Controls de generació -->
+      <div class="generator-controls-card">
+        <div class="generator-row">
+          <div class="field-group">
+            <label for="preset-select">Estratègia d'optimització</label>
+            <select id="preset-select">
+              <option value="balanced">Equilibrada (Recomanat)</option>
+              <option value="mix">Prioritza barreja trimestre anterior</option>
+              <option value="autonomy">Prioritza equilibri d'autonomia i suport</option>
+              <option value="gender">Prioritza equilibri de sexes</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="group-a-name">Nom Grup A</label>
+            <input id="group-a-name" type="text" maxlength="24" value="Mig Grup A" />
+          </div>
+
+          <div class="field-group">
+            <label for="group-b-name">Nom Grup B</label>
+            <input id="group-b-name" type="text" maxlength="24" value="Mig Grup B" />
+          </div>
+        </div>
+
+        <details class="advanced-weights">
+          <summary>Ajustos avançats de prioritats, historial i suports</summary>
+          <div class="weights-grid">
+            <label class="weight-control">
+              <span>Pes equilibri de sexes: <strong id="w-gender-val">500</strong></span>
+              <input id="w-gender" type="range" min="0" max="1000" step="50" value="500" />
+            </label>
+            <label class="weight-control">
+              <span>Pes equilibri d'autonomia: <strong id="w-autonomy-val">500</strong></span>
+              <input id="w-autonomy" type="range" min="0" max="1000" step="50" value="500" />
+            </label>
+            <label class="weight-control">
+              <span>Pes no repetir companys: <strong id="w-history-val">100</strong></span>
+              <input id="w-history" type="range" min="0" max="300" step="10" value="100" />
+            </label>
+            <label class="checkbox-control">
+              <input id="use-full-history" type="checkbox" checked />
+              <span>Tingues en compte també trimestres anteriors guardats a l'historial (no només l'últim)</span>
+            </label>
+            <label class="checkbox-control">
+              <input id="together-vetlladora" type="checkbox" />
+              <span>Agrupa l'alumnat amb etiqueta <strong>Vetlladora</strong> al mateix mig grup (si n'hi ha més d'un)</span>
+            </label>
+          </div>
+        </details>
+
+        <div class="generator-cta-row">
+          <button type="button" id="btn-generate" class="btn btn-primary btn-lg">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd" />
+            </svg>
+            Genera mitjos grups
+          </button>
+          <button type="button" id="btn-alternative" class="btn btn-secondary" disabled>Altra proposta</button>
+          <button type="button" id="btn-undo" class="btn btn-secondary btn-sm" disabled title="Desfés l'últim canvi manual o generació">↩ Desfés</button>
+
+          <div class="result-export-actions">
+            <button type="button" id="btn-save-term" class="btn btn-secondary btn-sm" disabled title="Desa aquesta distribució a l'historial de la classe">Desa trimestre</button>
+            <button type="button" id="btn-sheets-export" class="btn btn-secondary btn-sm" disabled title="Copia o exporta en format compatible amb Google Sheets i Excel">Google Sheets</button>
+            <button type="button" id="btn-copy-groups" class="btn btn-secondary btn-sm" disabled>Copia text</button>
+            <button type="button" id="btn-export-csv" class="btn btn-secondary btn-sm" disabled>CSV</button>
+            <button type="button" id="btn-print" class="btn btn-secondary btn-sm" disabled>Imprimeix / PDF</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagnòstic i alertes -->
+      <div id="diagnostic-banner" class="diagnostic-banner" role="status" aria-live="polite"></div>
+
+      <!-- Previsualització en directe d'intercanvi -->
+      <div id="swap-preview-banner" class="swap-preview-banner" role="status" aria-live="polite" hidden></div>
+
+      <!-- Capçalera exclusiva per a impressió -->
+      <div id="print-header" class="print-only">
+        <h2 id="print-title">Mitjos Grups de Desdoblament</h2>
+        <p id="print-subtitle"></p>
+      </div>
+
+      <!-- Tauler de resultats: Grup A i Grup B -->
+      <div id="groups-empty" class="empty-state groups-empty">
+        <h3>Encara no s'han generat els mitjos grups</h3>
+        <p>Quan tinguis com a mínim 2 alumnes a la llista, prem <strong>Genera mitjos grups</strong> per obtenir la proposta equilibrada.</p>
+      </div>
+
+      <div id="groups-board" class="groups-board" hidden>
+        <article class="group-card group-card-a" data-group="A" aria-labelledby="group-a-heading">
+          <header class="group-card-header">
+            <div class="group-title-row">
+              <h3 id="group-a-heading">Mig Grup A</h3>
+              <span id="group-a-count" class="group-count-badge">0 alumnes</span>
+            </div>
+            <div id="group-a-metrics" class="group-metrics"></div>
+          </header>
+          <ul id="group-a-list" class="group-student-list" data-group="A"></ul>
+        </article>
+
+        <article class="group-card group-card-b" data-group="B" aria-labelledby="group-b-heading">
+          <header class="group-card-header">
+            <div class="group-title-row">
+              <h3 id="group-b-heading">Mig Grup B</h3>
+              <span id="group-b-count" class="group-count-badge">0 alumnes</span>
+            </div>
+            <div id="group-b-metrics" class="group-metrics"></div>
+          </header>
+          <ul id="group-b-list" class="group-student-list" data-group="B"></ul>
+        </article>
+      </div>
+
+      <p id="swap-hint" class="swap-hint" hidden>
+        <strong>Edició manual:</strong> Arrossega un alumne a l'altre grup, o prem <em>Canvia</em> en un alumne i passa el ratolí/focus per un de l'altre grup per previsualitzar l'impacte abans de permutar-los.
+      </p>
+    </section>
+  </main>
+
+  <!-- PEU DE PÀGINA -->
+  <footer class="app-footer">
+    <div class="footer-content">
+      <a class="footer-badge" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" title="Llicència Creative Commons BY-SA 4.0">
+        <img src="https://mirrors.creativecommons.org/presskit/buttons/88x31/svg/by-sa.svg" alt="Llicència CC BY-SA 4.0" width="88" height="31" loading="lazy" />
+      </a>
+      <p class="footer-meta">
+        <span class="footer-author">© David Cordones · 2026</span>
+        <span aria-hidden="true">·</span>
+        <span>Codi: AGPL v3</span>
+        <span aria-hidden="true">·</span>
+        <span>Contingut: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></span>
+      </p>
+    </div>
+  </footer>
+
+  <!-- DIÀLEG 1: ENGANXA LLISTAT (COMPATIBLE AMB GOOGLE SHEETS / EXCEL / ESFER@) -->
+  <dialog id="dialog-paste" aria-labelledby="paste-title" closedby="any">
+    <div class="dialog-box">
+      <header class="dialog-header">
+        <h2 id="paste-title">Enganxa llistat d'alumnes</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-paste" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body">
+        <p class="dialog-help">
+          Pots copiar cel·les directament des de <strong>Google Sheets</strong>, Excel o Esfer@ i enganxar-les aquí (un alumne per línia). Columnes opcionals separades per tabulació, <code>;</code> o <code>,</code>:<br />
+          <code>Nom; Sexe (Nena/Nen/Altre); Autonomia (Autònom/Puntual/Suport); Trim. ant. (A/B); Etiqueta (Referent/Poc autònom/Atenció/Vetlladora/Nouvingut/NESE)</code>
+        </p>
+        <div class="field-group">
+          <label for="paste-textarea">Llistat d'alumnes</label>
+          <textarea id="paste-textarea" rows="10" placeholder="Laia Puig; Nena; Autònom; A&#10;Marc Soler; Nen; Puntual; B&#10;Júlia Martí; Nena; Suport; A; Vetlladora&#10;Nil Roura"></textarea>
+        </div>
+        <label class="checkbox-control">
+          <input id="paste-replace" type="checkbox" />
+          <span>Substitueix tota la llista actual d'alumnes (si no es marca, s'afegeixen als existents)</span>
+        </label>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="dialog-paste">Cancel·la</button>
+        <button type="button" id="btn-confirm-paste" class="btn btn-primary">Importa alumnat</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 1B: IMPORTACIÓ DEL TRIMESTRE ANTERIOR EN 2 BLOCS -->
+  <dialog id="dialog-prev-blocks" aria-labelledby="prev-blocks-title" closedby="any">
+    <div class="dialog-box dialog-box-lg">
+      <header class="dialog-header">
+        <h2 id="prev-blocks-title">Importa el trimestre anterior en 2 blocs</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-prev-blocks" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body">
+        <p class="dialog-help">
+          Enganxa les dues llistes de noms de l'últim trimestre (per exemple, copiant dues columnes de Google Sheets o un document). L'app emparellarà automàticament cada nom amb l'alumnat de la classe actual.
+        </p>
+        <div class="prev-blocks-grid">
+          <div class="field-group">
+            <label for="prev-block-a">Antic Mig Grup A (un nom per línia)</label>
+            <textarea id="prev-block-a" rows="9" placeholder="Abril Casals&#10;Biel Puigvert&#10;..."></textarea>
+          </div>
+          <div class="field-group">
+            <label for="prev-block-b">Antic Mig Grup B (un nom per línia)</label>
+            <textarea id="prev-block-b" rows="9" placeholder="Martina Serra&#10;Nil Roca&#10;..."></textarea>
+          </div>
+        </div>
+        <p id="prev-blocks-feedback" class="form-warning" role="status" hidden></p>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="dialog-prev-blocks">Cancel·la</button>
+        <button type="button" id="btn-apply-prev-blocks" class="btn btn-primary">Aplica trimestre anterior</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 2: GESTOR DE RELACIONS (INCOMPATIBILITATS I AFINITATS "JUNTS") -->
+  <dialog id="dialog-incompat" aria-labelledby="incompat-title" closedby="any">
+    <div class="dialog-box dialog-box-lg">
+      <header class="dialog-header">
+        <h2 id="incompat-title">Relacions entre alumnes (No junts / Anar junts)</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-incompat" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body">
+        <p class="dialog-help">
+          Defineix parelles que convé <strong>separar</strong> (incompatibilitats) o parelles que convé que vagin <strong>juntes</strong> (ex. suport entre iguals o alumne nouvingut amb referent).
+        </p>
+
+        <form id="add-incompat-form" class="relations-form">
+          <div class="field-group">
+            <label for="relation-type">Tipus de relació</label>
+            <select id="relation-type">
+              <option value="incompat">≠ No junts (Separa)</option>
+              <option value="affinity">🤝 Anar junts (Ajunta)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="incompat-a">Alumne/a 1</label>
+            <select id="incompat-a"></select>
+          </div>
+          <div class="field-group">
+            <label for="incompat-b">Alumne/a 2</label>
+            <select id="incompat-b"></select>
+          </div>
+          <div class="field-submit">
+            <button type="submit" class="btn btn-primary">+ Afegeix</button>
+          </div>
+        </form>
+        <p id="incompat-warning" class="form-warning" role="alert" hidden></p>
+
+        <div id="incompat-list-wrap" class="incompat-list-wrap"></div>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-primary" data-close-dialog="dialog-incompat">Fet</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 3: HISTORIAL DE TRIMESTRES -->
+  <dialog id="dialog-history" aria-labelledby="history-title" closedby="any">
+    <div class="dialog-box dialog-box-lg">
+      <header class="dialog-header">
+        <h2 id="history-title">Historial de trimestres de la classe</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-history" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body">
+        <p class="dialog-help">
+          Desa els mitjos grups de cada trimestre per anar acumulant l'historial. L'últim trimestre guardat és la referència principal, i els anteriors ajuden a evitar repeticions acumulades al 3r trimestre.
+        </p>
+        <div id="history-list" class="history-list"></div>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-primary" data-close-dialog="dialog-history">Tanca</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 3B: MATRIU DE COINCIDÈNCIES DEL CURS -->
+  <dialog id="dialog-matrix" aria-labelledby="matrix-title" closedby="any">
+    <div class="dialog-box dialog-box-xl">
+      <header class="dialog-header">
+        <h2 id="matrix-title">Matriu de coincidències del curs</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-matrix" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body">
+        <p class="dialog-help">
+          Mostra quantes vegades ha coincidit cada parella d'alumnes al mateix mig grup segons els trimestres guardats a l'historial i el trimestre anterior marcat.
+        </p>
+        <div id="matrix-legend" class="matrix-legend">
+          <span class="mat-badge mat-0">0 vegades</span>
+          <span class="mat-badge mat-1">1 vegada</span>
+          <span class="mat-badge mat-2">2+ vegades</span>
+        </div>
+        <div id="matrix-container" class="matrix-container"></div>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-primary" data-close-dialog="dialog-matrix">Tanca</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 4: DESA A L'HISTORIAL -->
+  <dialog id="dialog-save-term" aria-labelledby="save-term-title" closedby="any">
+    <div class="dialog-box">
+      <header class="dialog-header">
+        <h2 id="save-term-title">Desa el desdoblament a l'historial</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-save-term" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <form id="save-term-form" class="dialog-body">
+        <div class="field-group">
+          <label for="term-label-input">Etiqueta del trimestre o període</label>
+          <input id="term-label-input" type="text" required placeholder="Ex: 1r Trimestre 2026-27" />
+        </div>
+        <label class="checkbox-control">
+          <input id="apply-as-prev-checkbox" type="checkbox" checked />
+          <span>Marca automàticament aquests grups com a "Trimestre anterior" per preparar la següent rotació</span>
+        </label>
+      </form>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="dialog-save-term">Cancel·la</button>
+        <button type="submit" form="save-term-form" class="btn btn-primary">Desa a l'historial</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 4B: EXPORTA / COPIA PER A GOOGLE SHEETS -->
+  <dialog id="dialog-sheets" aria-labelledby="sheets-title" closedby="any">
+    <div class="dialog-box dialog-box-lg">
+      <header class="dialog-header">
+        <h2 id="sheets-title">Copia o exporta per a Google Sheets</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-sheets" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body">
+        <p class="dialog-help">
+          Tria el format i prem <strong>Copia per a Google Sheets</strong>. Després ves al teu full de càlcul, selecciona una cel·la (ex. <code>A1</code>) i enganxa amb <code>Ctrl+V</code>: les columnes s'ompliran automàticament sense enviar cap dada per internet.
+        </p>
+        <div class="sheets-format-options">
+          <label class="checkbox-control">
+            <input type="radio" name="sheets-format" value="columns" checked />
+            <span><strong>2 columnes paral·leles (A | B)</strong> — Ideal per penjar o compartir llistes ràpides (respecta el Mode pissarra).</span>
+          </label>
+          <label class="checkbox-control">
+            <input type="radio" name="sheets-format" value="table" />
+            <span><strong>Taula completa (files)</strong> — Columnes: Mig Grup, Nom, Sexe, Autonomia, Trim. ant., Etiqueta (oculta dades internes si el Mode pissarra és actiu).</span>
+          </label>
+        </div>
+        <div class="field-group">
+          <label for="sheets-preview-textarea">Previsualització (TSV llest per enganxar a Google Sheets)</label>
+          <textarea id="sheets-preview-textarea" rows="8" readonly></textarea>
+        </div>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" id="btn-download-tsv" class="btn btn-secondary">Descarrega .tsv</button>
+        <button type="button" id="btn-copy-sheets" class="btn btn-primary">Copia per a Google Sheets</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 5: CÒPIA DE SEGURETAT JSON -->
+  <dialog id="dialog-backup" aria-labelledby="backup-title" closedby="any">
+    <div class="dialog-box">
+      <header class="dialog-header">
+        <h2 id="backup-title">Còpia de seguretat local (JSON)</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-backup" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body">
+        <p class="dialog-help">
+          Com que l'aplicació funciona 100% en local sense servidor, pots descarregar un fitxer <code>.json</code> amb totes les teves classes, alumnes, relacions i historial per guardar-lo al teu ordinador o passar-lo a un altre docent.
+        </p>
+        <div class="backup-actions">
+          <button type="button" id="btn-download-json" class="btn btn-primary">Descarrega còpia (.json)</button>
+          <label class="btn btn-secondary file-upload-label">
+            Restaura des de fitxer (.json)
+            <input id="input-import-json" type="file" accept=".json,application/json" hidden />
+          </label>
+        </div>
+        <p id="backup-feedback" class="form-feedback" role="status" hidden></p>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="dialog-backup">Tanca</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 6: CLASSE (NOVA / REANOMENA) -->
+  <dialog id="dialog-class" aria-labelledby="class-dialog-title" closedby="any">
+    <div class="dialog-box">
+      <header class="dialog-header">
+        <h2 id="class-dialog-title">Nova classe</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-class" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <form id="class-dialog-form" class="dialog-body">
+        <div class="field-group">
+          <label for="class-name-input">Nom de la classe</label>
+          <input id="class-name-input" type="text" required maxlength="40" placeholder="Ex: 3r B" />
+        </div>
+      </form>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="dialog-class">Cancel·la</button>
+        <button type="submit" form="class-dialog-form" class="btn btn-primary">Desa</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 7: AJUDA I CRITERIS -->
+  <dialog id="dialog-help" aria-labelledby="help-title" closedby="any">
+    <div class="dialog-box dialog-box-lg">
+      <header class="dialog-header">
+        <h2 id="help-title">Com funciona el Generador de Mitjos Grups</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-help" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body help-content">
+        <h3>1. Privacitat 100% local i gestió de classes</h3>
+        <ul>
+          <li><strong>Sense servidor:</strong> Totes les dades es guarden al teu navegador (<code>localStorage</code>). Fes servir <strong>Còpia JSON</strong> per fer còpies de seguretat o passar les classes a un altre ordinador.</li>
+          <li><strong>Multiclasse i tema:</strong> Crea, reanomena o elimina tantes classes com vulguis des de la capçalera i tria el tema visual (<em>Dispositiu / Clar / Fosc</em>).</li>
+          <li><strong>Mode pissarra / porta:</strong> Oculta nivells d'autonomia, etiquetes internes i avisos quan projectis a l'aula o imprimeixis per penjar a la porta.</li>
+        </ul>
+
+        <h3>2. Entrada ràpida d'alumnat i historial</h3>
+        <ul>
+          <li><strong>Alta i edició en 1 clic:</strong> Afegeix alumnes manualment o edita sexe, autonomia, trimestre anterior i fixació directa (<code>Fixa A</code>/<code>B</code>) amb els botons de cada fila.</li>
+          <li><strong>Enganxa llistat:</strong> Copia noms o columnes des de Google Sheets, Excel o Esfer@ (fins a 5 columnes: <em>Nom, Sexe, Autonomia, Trim. anterior, Etiqueta</em>).</li>
+          <li><strong>Trim. ant. (2 blocs):</strong> Enganxa directament les dues llistes de l'últim trimestre (antic Grup A i antic Grup B) perquè l'app les emparelli automàticament.</li>
+          <li><strong>Historial i Matriu del curs:</strong> Prem <strong>Desa trimestre</strong> per guardar la rotació. La <strong>Matriu del curs</strong> mostra quantes vegades ha coincidit cada parella durant tot el curs.</li>
+        </ul>
+
+        <h3>3. Criteris pedagògics i relacions</h3>
+        <ul>
+          <li><strong>Relacions (No junts / Anar junts):</strong> Les incompatibilitats (<code>≠</code>) tenen prioritat màxima (i s'avisa si hi ha un cicle impossible en 2 grups); les afinitats (<code>🤝</code>) mantenen juntes parelles concretes.</li>
+          <li><strong>Equilibri i etiquetes:</strong> Reparteix equitativament sexes, autonomia (<code>★</code> Autònom, <code>◐</code> Puntual, <code>✚</code> Suport) i etiquetes pedagògiques (<em>Referent positiu</em>, <em>Poc autònom (no NESE)</em>, <em>Atenció / Impulsivitat</em>, <em>Vetlladora</em>, <em>Nouvingut/da</em>, <em>NESE</em>). A <em>Ajustos avançats</em> pots marcar agrupar els alumnes amb Vetlladora al mateix grup.</li>
+        </ul>
+
+        <h3>4. Generació, ajust manual i Google Sheets</h3>
+        <ul>
+          <li><strong>Propostes i ajust en directe:</strong> Prem <strong>Genera mitjos grups</strong> o <strong>Altra proposta</strong>. Pots arrossegar alumnes, prémer <strong>Canvia</strong> (amb previsualització d'impacte abans de permutar) o recular amb <strong>↩ Desfés</strong>.</li>
+          <li><strong>Exportació:</strong> Prem <strong>Google Sheets</strong> per copiar una taula TSV llesta per enganxar amb <code>Ctrl+V</code> (2 columnes paral·leles o taula completa), o exporta en <strong>Copia text</strong>, <strong>CSV</strong> i <strong>Imprimeix / PDF</strong>.</li>
+        </ul>
+      </div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-primary" data-close-dialog="dialog-help">Entès</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIÀLEG 8: CONFIRMACIÓ GENÈRICA -->
+  <dialog id="dialog-confirm" aria-labelledby="confirm-title" closedby="any">
+    <div class="dialog-box">
+      <header class="dialog-header">
+        <h2 id="confirm-title">Confirma l'acció</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="dialog-confirm" aria-label="Tanca el diàleg">✕</button>
+      </header>
+      <div class="dialog-body">
+        <p id="confirm-message"></p>
+      </div>
+      <footer class="dialog-footer">
+        <form method="dialog" class="confirm-actions">
+          <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel·la</button>
+          <button type="submit" value="confirm" id="confirm-accept-btn" class="btn btn-danger">Confirma</button>
+        </form>
+      </footer>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
