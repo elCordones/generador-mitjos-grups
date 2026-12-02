@@ -16,6 +16,7 @@ Encara que l'obris des de GitHub Pages o des d'una carpeta local al teu ordinado
 6. **Connexió amb Google Sheets, Mode pissarra i Privacitat**:
    - Enganxa cel·les directament des de **Google Sheets** o Excel i exporta/copia amb 1 clic en format **TSV per a Google Sheets** (en 2 columnes paral·leles o taula completa).
    - **Mode pissarra / porta**: oculta nivells d'autonomia i etiquetes internes quan projectes o imprimeixes per a la porta de l'aula.
+   - **Multiidioma automàtic**: Disponible en **Català, Castellà, Euskera, Gallec i Anglès**, detectant per defecte l'idioma del navegador (amb català com a reserva) i amb selector directe a la capçalera.
    - **Tema Clar / Fosc / Dispositiu** i disseny responsiu per a ordinador, tauleta i mòbil.
 
 ## Com utilitzar-la

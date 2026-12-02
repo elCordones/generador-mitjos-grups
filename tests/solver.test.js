@@ -10,6 +10,7 @@ const {
   formatGroupsForSheets,
   buildCoOccurrenceMatrixDetailed
 } = require('../app.js');
+const I18N = require('../i18n.js');
 
 function buildSampleStudents(count = 24) {
   const autonomies = ['autonom', 'puntual', 'suport'];
@@ -221,4 +222,128 @@ test('tots els getElementById de app.js existeixen a index.html i el peu inclou 
   assert.ok(html.includes('David Cordones · 2026'));
   assert.ok(html.includes('AGPL v3'));
   assert.ok(html.includes('CC BY-SA 4.0'));
+});
+
+test('detectBrowserLang detecta els 5 idiomes i fa fallback a català', () => {
+  assert.equal(I18N.detectBrowserLang(['ca-ES', 'es-ES']), 'ca');
+  assert.equal(I18N.detectBrowserLang(['es-AR', 'en-US']), 'es');
+  assert.equal(I18N.detectBrowserLang(['eu-ES', 'es-ES']), 'eu');
+  assert.equal(I18N.detectBrowserLang(['gl-ES', 'es-ES']), 'gl');
+  assert.equal(I18N.detectBrowserLang(['en-US', 'fr-FR']), 'en');
+  assert.equal(I18N.detectBrowserLang(['fr-FR', 'eu-ES']), 'eu');
+  assert.equal(I18N.detectBrowserLang(['fr-FR', 'de-DE', 'it-IT']), 'ca');
+  assert.equal(I18N.detectBrowserLang([]), 'ca');
+});
+
+test('i18n.js té paritat exacta de claus, 24 alumnes demo per idioma i totes les claus HTML existeixen', () => {
+  const langs = I18N.SUPPORTED_LANGS;
+  assert.deepEqual(langs, ['ca', 'es', 'eu', 'gl', 'en']);
+
+  const baseKeys = Object.keys(I18N.TRANSLATIONS.ca).sort();
+  assert.ok(baseKeys.length > 150);
+
+  for (const lang of langs) {
+    const dict = I18N.TRANSLATIONS[lang];
+    assert.deepEqual(Object.keys(dict).sort(), baseKeys, `Claus diferents a l'idioma ${lang}`);
+    for (const key of baseKeys) {
+      assert.equal(typeof dict[key], 'string', `La clau ${key} (${lang}) ha de ser string`);
+      assert.ok(dict[key].trim().length > 0, `La clau ${key} (${lang}) no pot ser buida`);
+    }
+    const demo = I18N.getDemoData(lang);
+    assert.equal(demo.names.length, 24, `DEMO_DATA.${lang} ha de tenir 24 noms`);
+    assert.ok(demo.className.length > 0);
+    assert.ok(demo.termLabel.length > 0);
+  }
+
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const htmlKeys = [...html.matchAll(/data-i18n(?:-(?:html|placeholder|title|aria-label|alt))?="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(htmlKeys.length > 100);
+  for (const key of htmlKeys) {
+    assert.ok(key in I18N.TRANSLATIONS.ca, `La clau data-i18n="${key}" de index.html no existeix a i18n.js`);
+  }
+});
+
+test('parsePastedLine reconeix capçaleres i valors en català, castellà, euskera, gallec i anglès', () => {
+  assert.equal(parsePastedLine('Nombre; Sexo; Autonomía'), null);
+  assert.equal(parsePastedLine('Izena; Sexua; Autonomia'), null);
+  assert.equal(parsePastedLine('Nome e apelidos; Sexo'), null);
+  assert.equal(parsePastedLine('Full name; Gender; Autonomy'), null);
+
+  assert.deepEqual(parsePastedLine('Lucía Ortega; Niña; Poco autónomo / Apoyo; Grupo B; PTIS / Auxiliar'), {
+    name: 'Lucía Ortega',
+    gender: 'F',
+    autonomy: 'suport',
+    prevGroup: 'B',
+    tag: 'vetlladora'
+  });
+
+  assert.deepEqual(parsePastedLine('Ane Etxebarria; Neska; Uneko laguntza; A Taldea; HPB'), {
+    name: 'Ane Etxebarria',
+    gender: 'F',
+    autonomy: 'puntual',
+    prevGroup: 'A',
+    tag: 'nese'
+  });
+
+  assert.deepEqual(parsePastedLine('Danel Urrutia; Mutila; Autonomia txikia; B Taldea; Etorri berria'), {
+    name: 'Danel Urrutia',
+    gender: 'M',
+    autonomy: 'suport',
+    prevGroup: 'B',
+    tag: 'nouvingut'
+  });
+
+  assert.deepEqual(parsePastedLine('Brais Varela; Neno; Referente positivo; Grupo A; Coidador/a'), {
+    name: 'Brais Varela',
+    gender: 'M',
+    autonomy: 'referent',
+    prevGroup: 'A',
+    tag: 'vetlladora'
+  });
+
+  assert.deepEqual(parsePastedLine('Alice Bennett; Girl; Occasional help; Group B; Newcomer'), {
+    name: 'Alice Bennett',
+    gender: 'F',
+    autonomy: 'puntual',
+    prevGroup: 'B',
+    tag: 'nouvingut'
+  });
+
+  assert.deepEqual(parsePastedLine('Ben Carter; Boy; High support; Group A; SEN'), {
+    name: 'Ben Carter',
+    gender: 'M',
+    autonomy: 'suport',
+    prevGroup: 'A',
+    tag: 'nese'
+  });
+});
+
+test('formatGroupsForSheets exporta en castellà, euskera, gallec i anglès', () => {
+  const cls = {
+    groupAName: '',
+    groupBName: '',
+    publicView: false,
+    students: [
+      { id: '1', name: 'Alice', gender: 'F', autonomy: 'autonom', prevGroup: 'A', tag: '' },
+      { id: '2', name: 'Ben', gender: 'M', autonomy: 'suport', prevGroup: 'B', tag: 'nese' }
+    ],
+    lastResult: { groupAIds: ['1'], groupBIds: ['2'] }
+  };
+
+  const enTable = formatGroupsForSheets(cls, 'table', 'en');
+  assert.ok(enTable.startsWith('Half Group\tFull name\tGender\tAutonomy\tPrevious term\tTag\n'));
+  assert.ok(enTable.includes('Half Group A\tAlice\tGirl\tIndependent\tGroup A\tNone'));
+  assert.ok(enTable.includes('Half Group B\tBen\tBoy\tHigh support / Low autonomy\tGroup B\tSEN'));
+
+  const euTable = formatGroupsForSheets(cls, 'table', 'eu');
+  assert.ok(euTable.startsWith('Talde Erdia\tIzen-abizenak\tSexua\tAutonomia\tAurreko hiruhilekoa\tEtiketa\n'));
+  assert.ok(euTable.includes('HPB'));
+
+  const glTable = formatGroupsForSheets(cls, 'table', 'gl');
+  assert.ok(glTable.includes('Medio Grupo A'));
+  assert.ok(glTable.includes('NEAE'));
+
+  const esTable = formatGroupsForSheets(cls, 'table', 'es');
+  assert.ok(esTable.includes('Medio Grupo B'));
+  assert.ok(esTable.includes('Niño'));
 });

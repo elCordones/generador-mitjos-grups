@@ -340,7 +340,8 @@
   }
 
   .class-switcher select,
-  .theme-select {
+  .theme-select,
+  .lang-select {
     padding: 0.36rem 0.6rem;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);

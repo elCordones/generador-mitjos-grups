@@ -1,8 +1,42 @@
 (function (root) {
   'use strict';
 
+  const I18N = root.MitjosGrupsI18n || (typeof require === 'function' ? require('./i18n.js') : null);
+
   const STORAGE_KEY = 'mitjos_grups_primaria_v1';
   const THEME_KEY = 'mitjos_grups_theme_v1';
+  const LANG_KEY = I18N ? I18N.LANG_STORAGE_KEY : 'mitjos_grups_lang_v1';
+
+  function t(key, params, langOverride) {
+    return I18N ? I18N.t(key, params, langOverride) : key;
+  }
+
+  function currentLocale(langOverride) {
+    return I18N ? I18N.getLocale(langOverride) : 'ca-ES';
+  }
+
+  function getDefaultGroupA(langOverride) {
+    return t('defaults.groupA', {}, langOverride);
+  }
+
+  function getDefaultGroupB(langOverride) {
+    return t('defaults.groupB', {}, langOverride);
+  }
+
+  function getGenderLabel(code, short = false, langOverride) {
+    const k = code === 'F' || code === 'M' || code === 'X' ? code : 'X';
+    return t(short ? `gender.short.${k}` : `gender.${k}`, {}, langOverride);
+  }
+
+  function getAutonomyLabel(key, short = false, langOverride) {
+    if (!key || !AUTONOMY_META[key]) return t('autonomy.none', {}, langOverride);
+    return t(short ? `autonomy.short.${key}` : `autonomy.${key}`, {}, langOverride);
+  }
+
+  function getTagLabel(key, short = false, langOverride) {
+    if (!key || !TAG_META[key]) return short ? '' : t('tag.none', {}, langOverride);
+    return t(`tag.${key}`, {}, langOverride);
+  }
 
   const AUTONOMY_META = {
     referent: { label: 'Referent positiu', short: 'Referent', icon: '✦', score: 3, order: 0 },
@@ -720,7 +754,7 @@
   }
 
   /**
-   * Analitza una línia enganxada (nom o CSV/TSV amb camps opcionals).
+   * Analitza una línia enganxada (nom o CSV/TSV amb camps opcionals en qualsevol dels 5 idiomes).
    */
   function parsePastedLine(rawLine) {
     const line = rawLine.trim();
@@ -735,39 +769,46 @@
     parts = parts.map((p) => p.trim());
     const name = parts[0];
     if (!name) return null;
-    if (/^(nom|alumne|alumna|nombre|name)$/i.test(name)) return null;
+    const nameKey = normalizeTextKey(name);
+    if (/^(nom|nom i cognoms|alumne|alumna|alumne\/a|nombre|nombre y apellidos|alumno|alumno\/a|izena|izen-abizenak|ikaslea|nome|nome e apelidos|name|full name|student)$/.test(nameKey)) {
+      return null;
+    }
 
     let gender = 'F';
     if (parts[1]) {
-      const g = parts[1].toLowerCase();
-      if (/^(f|nena|noia|dona|chica|femen[ií]|female)/.test(g)) gender = 'F';
-      else if (/^(m|nen\b|noi|h|home|chico|mascul[ií]|male)/.test(g)) gender = 'M';
-      else if (/^(x|altre|nb|no.?binari|otro)/.test(g)) gender = 'X';
+      const g = normalizeTextKey(parts[1]);
+      if (/^(f|nena|noia|dona|nina|chica|mujer|femen|neska|emakume|rapaza|girl|female)/.test(g)) gender = 'F';
+      else if (/^(m|nen\b|noi|h|home|nino|chico|hombre|varon|mascul|mutil|gizon|neno|rapaz|boy|male)/.test(g)) gender = 'M';
+      else if (/^(x|altre|nb|no.?binar|otro|otra|beste|outro|outra|other|non.?binar)/.test(g)) gender = 'X';
       else gender = 'F';
     }
 
     let autonomy = 'autonom';
     if (parts[2]) {
-      const a = parts[2].toLowerCase();
-      if (/referent|model/.test(a)) autonomy = 'referent';
-      else if (/suport|ajuda freq|molta|no aut[oò]nom|poc aut|baix|3|alt/.test(a)) autonomy = 'suport';
-      else if (/puntual|semi|mitj|2|moder/.test(a)) autonomy = 'puntual';
+      const a = normalizeTextKey(parts[2]);
+      if (/^(sense definir|sin definir|zehaztu gabe|sen definir|undefined|-|—)$/.test(a)) autonomy = '';
+      else if (/referent|erreferente|model|role model/.test(a)) autonomy = 'referent';
+      else if (/puntual|uneko|occasional|semi|mitj|medi|2|moder/.test(a)) autonomy = 'puntual';
+      else if (/suport|apoyo|apoio|laguntza|support|ajuda freq|molta|no autonom|poc aut|poco aut|pouco aut|autonomia txik|low aut|high sup|baix|3|alt/.test(a)) autonomy = 'suport';
       else autonomy = 'autonom';
     }
 
     let prevGroup = '';
     if (parts[3]) {
-      const p = parts[3].toUpperCase();
-      if (p === 'A' || p.endsWith(' A') || p === '1') prevGroup = 'A';
-      else if (p === 'B' || p.endsWith(' B') || p === '2') prevGroup = 'B';
+      const p = normalizeTextKey(parts[3]).toUpperCase();
+      if (p === 'A' || p === '1' || /\b(GRUP|GRUPO|GROUP)\s+A\b/.test(p) || /^A\s+TALDE/.test(p) || p.endsWith(' A')) {
+        prevGroup = 'A';
+      } else if (p === 'B' || p === '2' || /\b(GRUP|GRUPO|GROUP)\s+B\b/.test(p) || /^B\s+TALDE/.test(p) || p.endsWith(' B')) {
+        prevGroup = 'B';
+      }
     }
 
     let tag = '';
     if (parts[4]) {
-      const t = parts[4].toLowerCase();
-      if (/vetlla/.test(t)) tag = 'vetlladora';
-      else if (/nouv/.test(t)) tag = 'nouvingut';
-      else if (/nese|nee/.test(t)) tag = 'nese';
+      const tk = normalizeTextKey(parts[4]);
+      if (/vetlla|ptis|auxiliar|\bhle\b|laguntzaile|coidador|support assist|1:1/.test(tk)) tag = 'vetlladora';
+      else if (/nouv|recien lleg|etorri berri|recen cheg|newcomer/.test(tk)) tag = 'nouvingut';
+      else if (/\b(nese|nee|neae|hpb|sen)\b/.test(tk)) tag = 'nese';
     }
 
     return { name, gender, autonomy, prevGroup, tag };
@@ -808,21 +849,22 @@
   /**
    * Formata els grups resultants en TSV preparat per enganxar a Google Sheets.
    */
-  function formatGroupsForSheets(cls, mode = 'columns') {
+  function formatGroupsForSheets(cls, mode = 'columns', langOverride) {
     if (!cls.lastResult) return '';
     const studentMap = new Map(cls.students.map((s) => [s.id, s]));
-    const gA = cls.groupAName || 'Mig Grup A';
-    const gB = cls.groupBName || 'Mig Grup B';
+    const loc = currentLocale(langOverride);
+    const gA = cls.groupAName || getDefaultGroupA(langOverride);
+    const gB = cls.groupBName || getDefaultGroupB(langOverride);
 
     const listA = cls.lastResult.groupAIds
       .map((id) => studentMap.get(id))
       .filter(Boolean)
-      .sort((a, b) => a.name.localeCompare(b.name, 'ca'));
+      .sort((a, b) => a.name.localeCompare(b.name, loc));
 
     const listB = cls.lastResult.groupBIds
       .map((id) => studentMap.get(id))
       .filter(Boolean)
-      .sort((a, b) => a.name.localeCompare(b.name, 'ca'));
+      .sort((a, b) => a.name.localeCompare(b.name, loc));
 
     if (mode === 'columns') {
       const rows = [[gA, gB]];
@@ -835,22 +877,29 @@
 
     // Taula completa respectant el Mode pissarra si és actiu
     if (cls.publicView) {
-      const rows = [['Mig Grup', 'Nom i cognoms']];
+      const rows = [[t('sheets.colHalfGroup', {}, langOverride), t('sheets.colName', {}, langOverride)]];
       for (const s of listA) rows.push([gA, s.name]);
       for (const s of listB) rows.push([gB, s.name]);
       return rows.map((r) => r.join('\t')).join('\n');
     }
 
-    const rows = [['Mig Grup', 'Nom i cognoms', 'Sexe', 'Autonomia', 'Trimestre anterior', 'Etiqueta']];
+    const rows = [[
+      t('sheets.colHalfGroup', {}, langOverride),
+      t('sheets.colName', {}, langOverride),
+      t('sheets.colGender', {}, langOverride),
+      t('sheets.colAutonomy', {}, langOverride),
+      t('sheets.colPrev', {}, langOverride),
+      t('sheets.colTag', {}, langOverride)
+    ]];
     const appendGroup = (label, list) => {
       for (const s of list) {
         rows.push([
           label,
           s.name,
-          GENDER_META[s.gender].label,
-          AUTONOMY_META[s.autonomy]?.label || 'Sense definir',
-          s.prevGroup ? `Grup ${s.prevGroup}` : 'Cap',
-          TAG_META[s.tag || '']?.label || 'Cap'
+          getGenderLabel(s.gender, false, langOverride),
+          getAutonomyLabel(s.autonomy, false, langOverride),
+          s.prevGroup ? t('sheets.prevGroupPrefix', { group: s.prevGroup }, langOverride) : t('tag.none', {}, langOverride),
+          getTagLabel(s.tag || '', false, langOverride)
         ]);
       }
     };
@@ -884,12 +933,25 @@
     return `${prefix}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
   }
 
+  function resolveInitialLang() {
+    if (!I18N) return 'ca';
+    try {
+      const saved = localStorage.getItem(LANG_KEY);
+      if (saved && I18N.normalizeLangCode(saved)) {
+        return I18N.setLang(saved);
+      }
+    } catch (_) {}
+    return I18N.setLang(I18N.detectBrowserLang());
+  }
+
+  const initialLang = resolveInitialLang();
+
   function createEmptyClass(name) {
     return {
       id: uid('cls'),
       name,
-      groupAName: 'Mig Grup A',
-      groupBName: 'Mig Grup B',
+      groupAName: getDefaultGroupA(),
+      groupBName: getDefaultGroupB(),
       preset: 'balanced',
       publicView: false,
       weights: { gender: 500, autonomy: 500, history: 100, useFullHistory: true, togetherVetlladora: false },
@@ -902,36 +964,41 @@
   }
 
   function createDemoClass() {
-    const rawStudents = [
-      ['Abril Casals', 'F', 'referent', 'A', ''],
-      ['Biel Puigvert', 'M', 'autonom', 'A', ''],
-      ['Carla Masó', 'F', 'puntual', 'A', ''],
-      ['Dídac Riera', 'M', 'suport', 'A', 'vetlladora'],
-      ['Emma Torrents', 'F', 'autonom', 'A', ''],
-      ['Ferran Vila', 'M', 'puntual', 'A', ''],
-      ['Gala Domènech', 'F', 'suport', 'A', 'nese'],
-      ['Hugo Sánchez', 'M', 'autonom', 'A', ''],
-      ['Ivet Corominas', 'F', 'puntual', 'A', ''],
-      ['Jan Pla', 'M', 'puntual', 'A', ''],
-      ['Laia Soler', 'F', 'suport', 'A', ''],
-      ['Marc Fàbregas', 'M', 'puntual', 'A', ''],
-      ['Martina Serra', 'F', 'referent', 'B', ''],
-      ['Nil Roca', 'M', 'autonom', 'B', ''],
-      ['Ona Vallès', 'F', 'puntual', 'B', ''],
-      ['Pau Oliveras', 'M', 'suport', 'B', 'nese'],
-      ['Queralt Prat', 'F', 'autonom', 'B', ''],
-      ['Roc Giménez', 'M', 'puntual', 'B', ''],
-      ['Sara López', 'F', 'suport', 'B', ''],
-      ['Ton Busquets', 'M', 'autonom', 'B', ''],
-      ['Úrsula Ferrer', 'F', 'puntual', 'B', ''],
-      ['Víctor Comas', 'M', 'puntual', 'B', ''],
-      ['Xènia Estanyol', 'F', 'puntual', 'B', ''],
-      ['Youssef El Amrani', 'M', 'suport', 'B', 'nouvingut']
+    const demoMeta = I18N ? I18N.getDemoData() : null;
+    const demoSlots = [
+      ['F', 'referent', 'A', ''],
+      ['M', 'autonom', 'A', ''],
+      ['F', 'puntual', 'A', ''],
+      ['M', 'suport', 'A', 'vetlladora'],
+      ['F', 'autonom', 'A', ''],
+      ['M', 'puntual', 'A', ''],
+      ['F', 'suport', 'A', 'nese'],
+      ['M', 'autonom', 'A', ''],
+      ['F', 'puntual', 'A', ''],
+      ['M', 'puntual', 'A', ''],
+      ['F', 'suport', 'A', ''],
+      ['M', 'puntual', 'A', ''],
+      ['F', 'referent', 'B', ''],
+      ['M', 'autonom', 'B', ''],
+      ['F', 'puntual', 'B', ''],
+      ['M', 'suport', 'B', 'nese'],
+      ['F', 'autonom', 'B', ''],
+      ['M', 'puntual', 'B', ''],
+      ['F', 'suport', 'B', ''],
+      ['M', 'autonom', 'B', ''],
+      ['F', 'puntual', 'B', ''],
+      ['M', 'puntual', 'B', ''],
+      ['F', 'puntual', 'B', ''],
+      ['M', 'suport', 'B', 'nouvingut']
     ];
 
-    const students = rawStudents.map(([name, gender, autonomy, prevGroup, tag], idx) => ({
+    const names = demoMeta && Array.isArray(demoMeta.names) && demoMeta.names.length === demoSlots.length
+      ? demoMeta.names
+      : demoSlots.map((_, idx) => `Student ${idx + 1}`);
+
+    const students = demoSlots.map(([gender, autonomy, prevGroup, tag], idx) => ({
       id: `demo_${idx + 1}`,
-      name,
+      name: names[idx],
       gender,
       autonomy,
       prevGroup,
@@ -941,12 +1008,14 @@
 
     const groupAIds = students.filter((s) => s.prevGroup === 'A').map((s) => s.id);
     const groupBIds = students.filter((s) => s.prevGroup === 'B').map((s) => s.id);
+    const gA = getDefaultGroupA();
+    const gB = getDefaultGroupB();
 
     return {
       id: uid('cls'),
-      name: '4t A (Exemple)',
-      groupAName: 'Mig Grup A',
-      groupBName: 'Mig Grup B',
+      name: demoMeta ? demoMeta.className : '4t A (Exemple)',
+      groupAName: gA,
+      groupBName: gB,
       preset: 'balanced',
       publicView: false,
       weights: { gender: 500, autonomy: 500, history: 100, useFullHistory: true, togetherVetlladora: false },
@@ -957,15 +1026,15 @@
         makePairKey('demo_8', 'demo_16')
       ],
       affinities: [
-        makePairKey('demo_14', 'demo_24') // Nil acompanya Youssef (nouvingut)
+        makePairKey('demo_14', 'demo_24')
       ],
       history: [
         {
           id: uid('term'),
-          label: '1r Trimestre (Anterior)',
+          label: demoMeta ? demoMeta.termLabel : '1r Trimestre (Anterior)',
           createdAt: new Date().toISOString(),
-          groupAName: 'Mig Grup A',
-          groupBName: 'Mig Grup B',
+          groupAName: gA,
+          groupBName: gB,
           groupAIds,
           groupBIds
         }
@@ -1017,7 +1086,7 @@
         }
       }
     } catch (_) {}
-    const firstClass = createEmptyClass('1r A');
+    const firstClass = createEmptyClass(t('defaults.firstClass'));
     return {
       version: 1,
       activeClassId: firstClass.id,
@@ -1037,7 +1106,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {
-      showToast('No s’ha pogut desar a l’emmagatzematge local.');
+      showToast(t('toast.saveError'));
     }
   }
 
@@ -1071,6 +1140,7 @@
     btnNewClass: document.getElementById('btn-new-class'),
     btnRenameClass: document.getElementById('btn-rename-class'),
     btnDeleteClass: document.getElementById('btn-delete-class'),
+    langSelect: document.getElementById('lang-select'),
     themeSelect: document.getElementById('theme-select'),
     btnLoadDemo: document.getElementById('btn-load-demo'),
     btnBackup: document.getElementById('btn-backup'),
@@ -1229,7 +1299,7 @@
     }
   }
 
-  function askConfirm(title, message, acceptLabel = 'Confirma') {
+  function askConfirm(title, message, acceptLabel = t('common.confirm')) {
     return new Promise((resolve) => {
       el.confirmTitle.textContent = title;
       el.confirmMessage.textContent = message;
@@ -1330,26 +1400,27 @@
     const prevDefined = s.filter((x) => x.prevGroup === 'A' || x.prevGroup === 'B').length;
 
     const chips = [
-      `Total: <strong>${total}</strong>`,
-      `Nenes: <strong>${fCount}</strong> · Nens: <strong>${mCount}</strong>${xCount ? ` · Altre: <strong>${xCount}</strong>` : ''}`,
-      `✦ Referents: <strong>${rCount}</strong> · ★ Autònoms: <strong>${aCount}</strong> · ◐ Puntual: <strong>${pCount}</strong> · ✚ Suport: <strong>${sCount}</strong>`,
-      `Trim. ant.: <strong>${prevDefined}/${total}</strong>`
+      `${escapeHtml(t('stats.total'))}: <strong>${total}</strong>`,
+      `${escapeHtml(t('gender.plural.F'))}: <strong>${fCount}</strong> · ${escapeHtml(t('gender.plural.M'))}: <strong>${mCount}</strong>${xCount ? ` · ${escapeHtml(t('gender.plural.X'))}: <strong>${xCount}</strong>` : ''}`,
+      `✦ ${escapeHtml(t('autonomy.plural.referent'))}: <strong>${rCount}</strong> · ★ ${escapeHtml(t('autonomy.plural.autonom'))}: <strong>${aCount}</strong> · ◐ ${escapeHtml(t('autonomy.plural.puntual'))}: <strong>${pCount}</strong> · ✚ ${escapeHtml(t('autonomy.plural.suport'))}: <strong>${sCount}</strong>`,
+      `${escapeHtml(t('stats.prevShort'))}: <strong>${prevDefined}/${total}</strong>`
     ];
     el.classStatsBar.innerHTML = chips.map((html) => `<span class="stat-chip">${html}</span>`).join('');
   }
 
   function getFilteredAndSortedStudents(cls) {
     const q = searchQuery.trim().toLowerCase();
+    const loc = currentLocale();
     let list = cls.students.filter((s) => !q || s.name.toLowerCase().includes(q));
 
     if (sortBy === 'name') {
-      list = list.slice().sort((a, b) => a.name.localeCompare(b.name, 'ca'));
+      list = list.slice().sort((a, b) => a.name.localeCompare(b.name, loc));
     } else if (sortBy === 'autonomy') {
-      list = list.slice().sort((a, b) => (AUTONOMY_META[a.autonomy]?.order ?? 99) - (AUTONOMY_META[b.autonomy]?.order ?? 99) || a.name.localeCompare(b.name, 'ca'));
+      list = list.slice().sort((a, b) => (AUTONOMY_META[a.autonomy]?.order ?? 99) - (AUTONOMY_META[b.autonomy]?.order ?? 99) || a.name.localeCompare(b.name, loc));
     } else if (sortBy === 'gender') {
-      list = list.slice().sort((a, b) => a.gender.localeCompare(b.gender) || a.name.localeCompare(b.name, 'ca'));
+      list = list.slice().sort((a, b) => a.gender.localeCompare(b.gender) || a.name.localeCompare(b.name, loc));
     } else if (sortBy === 'prevGroup') {
-      list = list.slice().sort((a, b) => (a.prevGroup || 'Z').localeCompare(b.prevGroup || 'Z') || a.name.localeCompare(b.name, 'ca'));
+      list = list.slice().sort((a, b) => (a.prevGroup || 'Z').localeCompare(b.prevGroup || 'Z') || a.name.localeCompare(b.name, loc));
     }
     return list;
   }
@@ -1423,7 +1494,7 @@
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = 7;
-      td.textContent = 'Cap alumne coincideix amb la cerca.';
+      td.textContent = t('list.noMatch');
       td.style.textAlign = 'center';
       td.style.padding = '1rem';
       tr.appendChild(td);
@@ -1435,12 +1506,12 @@
 
         // 1. Nom
         const tdName = document.createElement('td');
-        tdName.dataset.label = 'Alumne/a';
+        tdName.dataset.label = t('table.colName');
         const nameInput = document.createElement('input');
         nameInput.type = 'text';
         nameInput.className = 'student-name-input';
         nameInput.value = s.name;
-        nameInput.setAttribute('aria-label', `Nom de ${s.name}`);
+        nameInput.setAttribute('aria-label', t('table.ariaName', { name: s.name }));
         nameInput.addEventListener('change', () => {
           const val = nameInput.value.trim();
           if (val) {
@@ -1455,16 +1526,16 @@
 
         // 2. Sexe (1 clic)
         const tdGender = document.createElement('td');
-        tdGender.dataset.label = 'Sexe';
+        tdGender.dataset.label = t('table.colGender');
         tdGender.appendChild(
           buildSegGroup(
             [
-              ['F', 'F', 'Nena'],
-              ['M', 'M', 'Nen'],
-              ['X', 'X', 'Altre']
+              ['F', t('gender.code.F'), getGenderLabel('F')],
+              ['M', t('gender.code.M'), getGenderLabel('M')],
+              ['X', t('gender.code.X'), getGenderLabel('X')]
             ],
             s.gender,
-            `Sexe de ${s.name}`,
+            t('table.ariaGender', { name: s.name }),
             (val) => {
               s.gender = val;
               saveState();
@@ -1477,17 +1548,17 @@
 
         // 3. Autonomia (1 clic)
         const tdAuto = document.createElement('td');
-        tdAuto.dataset.label = 'Autonomia';
+        tdAuto.dataset.label = t('table.colAutonomy');
         tdAuto.appendChild(
           buildSegGroup(
             [
-              ['referent', '✦', 'Referent positiu', 'referent'],
-              ['autonom', '★', 'Autònom/a', 'autonom'],
-              ['puntual', '◐', 'Ajuda puntual', 'puntual'],
-              ['suport', '✚', 'Poc autònom / Suport', 'suport']
+              ['referent', '✦', getAutonomyLabel('referent'), 'referent'],
+              ['autonom', '★', getAutonomyLabel('autonom'), 'autonom'],
+              ['puntual', '◐', getAutonomyLabel('puntual'), 'puntual'],
+              ['suport', '✚', getAutonomyLabel('suport'), 'suport']
             ],
             s.autonomy || '',
-            `Autonomia de ${s.name}`,
+            t('table.ariaAutonomy', { name: s.name }),
             (val) => {
               s.autonomy = s.autonomy === val ? '' : val;
               saveState();
@@ -1500,16 +1571,16 @@
 
         // 4. Trimestre anterior (1 clic)
         const tdPrev = document.createElement('td');
-        tdPrev.dataset.label = 'Trim. ant.';
+        tdPrev.dataset.label = t('table.colPrev');
         tdPrev.appendChild(
           buildSegGroup(
             [
-              ['', '—', 'Sense grup anterior'],
-              ['A', 'A', 'Antic Grup A', 'A'],
-              ['B', 'B', 'Antic Grup B', 'B']
+              ['', '—', t('table.prevNoneTitle')],
+              ['A', 'A', t('table.prevATitle'), 'A'],
+              ['B', 'B', t('table.prevBTitle'), 'B']
             ],
             s.prevGroup || '',
-            `Grup anterior de ${s.name}`,
+            t('table.ariaPrev', { name: s.name }),
             (val) => {
               s.prevGroup = val;
               saveState();
@@ -1522,16 +1593,16 @@
 
         // 5. Etiqueta (independent d'autonomia)
         const tdTag = document.createElement('td');
-        tdTag.dataset.label = 'Etiqueta';
+        tdTag.dataset.label = t('table.colTag');
         const tagSel = buildSelect(
           [
             ['', '—'],
-            ['nese', 'NESE'],
-            ['vetlladora', 'Vetllador/a'],
-            ['nouvingut', 'Nouvingut/da']
+            ['nese', getTagLabel('nese')],
+            ['vetlladora', getTagLabel('vetlladora')],
+            ['nouvingut', getTagLabel('nouvingut')]
           ],
           s.tag || '',
-          `Etiqueta de ${s.name}`
+          t('table.ariaTag', { name: s.name })
         );
         tagSel.dataset.tag = s.tag || '';
         tagSel.addEventListener('change', () => {
@@ -1544,16 +1615,16 @@
 
         // 6. Fixar grup (1 clic)
         const tdPin = document.createElement('td');
-        tdPin.dataset.label = 'Fixar';
+        tdPin.dataset.label = t('table.colPin');
         tdPin.appendChild(
           buildSegGroup(
             [
-              ['', 'Lliure', 'Sense fixar'],
-              ['A', 'A', 'Fixa a A', 'A'],
-              ['B', 'B', 'Fixa a B', 'B']
+              ['', t('table.pinFree'), t('table.pinFreeTitle')],
+              ['A', 'A', t('table.pinATitle'), 'A'],
+              ['B', 'B', t('table.pinBTitle'), 'B']
             ],
             s.pin || '',
-            `Fixar ${s.name}`,
+            t('table.ariaPin', { name: s.name }),
             (val) => {
               s.pin = val;
               saveState();
@@ -1565,7 +1636,7 @@
 
         // 7. Relacions / Elimina
         const tdAct = document.createElement('td');
-        tdAct.dataset.label = 'Relacions';
+        tdAct.dataset.label = t('table.colActionsShort');
         const actWrap = document.createElement('div');
         actWrap.className = 'row-actions';
 
@@ -1577,16 +1648,16 @@
         if (incCount > 0 && affCount > 0) relBtn.textContent = `≠${incCount} 🤝${affCount}`;
         else if (incCount > 0) relBtn.textContent = `≠ ${incCount}`;
         else if (affCount > 0) relBtn.textContent = `🤝 ${affCount}`;
-        else relBtn.textContent = '+ Relació';
-        relBtn.title = `Gestiona relacions de ${s.name}`;
+        else relBtn.textContent = t('table.addRelation');
+        relBtn.title = t('table.manageRelationsTitle', { name: s.name });
         relBtn.addEventListener('click', () => openIncompatModal(s.id));
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn btn-ghost btn-sm btn-danger-text';
         delBtn.textContent = '✕';
-        delBtn.setAttribute('aria-label', `Elimina ${s.name}`);
-        delBtn.title = `Elimina ${s.name}`;
+        delBtn.setAttribute('aria-label', t('table.deleteStudentAria', { name: s.name }));
+        delBtn.title = t('table.deleteStudentAria', { name: s.name });
         delBtn.addEventListener('click', () => {
           cls.students = cls.students.filter((x) => x.id !== s.id);
           if (selectedSwapId === s.id) selectedSwapId = null;
@@ -1612,8 +1683,8 @@
     document.querySelector('.panel-generator').classList.toggle('is-public-view', Boolean(cls.publicView));
 
     el.presetSelect.value = cls.preset || 'balanced';
-    el.groupAName.value = cls.groupAName || 'Mig Grup A';
-    el.groupBName.value = cls.groupBName || 'Mig Grup B';
+    el.groupAName.value = cls.groupAName || getDefaultGroupA();
+    el.groupBName.value = cls.groupBName || getDefaultGroupB();
 
     el.wGender.value = cls.weights.gender;
     el.wAutonomy.value = cls.weights.autonomy;
@@ -1644,12 +1715,13 @@
     const stack = undoByClass.get(cls.id) || [];
     el.btnUndo.disabled = stack.length === 0;
 
-    const gAName = cls.groupAName || 'Mig Grup A';
-    const gBName = cls.groupBName || 'Mig Grup B';
+    const gAName = cls.groupAName || getDefaultGroupA();
+    const gBName = cls.groupBName || getDefaultGroupB();
+    const loc = currentLocale();
     el.groupAHeading.textContent = gAName;
     el.groupBHeading.textContent = gBName;
     el.printTitle.textContent = `${cls.name} · ${gAName} / ${gBName}`;
-    el.printSubtitle.textContent = `Generat el ${new Date().toLocaleDateString('ca-ES')}`;
+    el.printSubtitle.textContent = t('generator.printGeneratedOn', { date: new Date().toLocaleDateString(loc) });
 
     if (!selectedSwapId || !hasResult) {
       el.swapPreviewBanner.hidden = true;
@@ -1687,7 +1759,7 @@
       ids
         .map((id) => studentMap.get(id))
         .filter(Boolean)
-        .sort((a, b) => a.name.localeCompare(b.name, 'ca'));
+        .sort((a, b) => a.name.localeCompare(b.name, loc));
 
     renderGroupList(el.groupAList, sortByName(cls.lastResult.groupAIds), 'A', evalRes, cls, assign);
     renderGroupList(el.groupBList, sortByName(cls.lastResult.groupBIds), 'B', evalRes, cls, assign);
@@ -1699,7 +1771,7 @@
       const nameMap = new Map(cls.students.map((s) => [s.id, s.name]));
       const names = cycles[0].map((id) => nameMap.get(id) || id).join(' ≠ ');
       el.diagnosticBanner.className = 'diagnostic-banner status-warn';
-      el.diagnosticBanner.innerHTML = `<strong>Avís d'incompatibilitats:</strong> Hi ha un cicle tancat (${escapeHtml(names)}) impossible de separar del tot en 2 grups.`;
+      el.diagnosticBanner.innerHTML = t('diag.idleOddCycleHtml', { names: escapeHtml(names) });
     } else {
       el.diagnosticBanner.className = 'diagnostic-banner';
       el.diagnosticBanner.innerHTML = '';
@@ -1717,7 +1789,7 @@
     const nameMap = new Map(cls.students.map((s) => [s.id, s.name]));
 
     let statusClass = 'status-ok';
-    let headline = 'Proposta equilibrada i sense conflictes de relacions.';
+    let headline = t('diag.okHeadline');
     const details = [];
 
     if (conflicts.length > 0 || brokenAffinities.length > 0) {
@@ -1725,16 +1797,16 @@
       const parts = [];
       if (conflicts.length > 0) {
         const pairNames = conflicts.map(([a, b]) => `${nameMap.get(a) || '?'} ≠ ${nameMap.get(b) || '?'}`).join('; ');
-        parts.push(`${conflicts.length} incompatibilitat${conflicts.length > 1 ? 's' : ''} junts (${pairNames})`);
+        parts.push(t(conflicts.length === 1 ? 'diag.conflictItemOne' : 'diag.conflictItemMany', { n: conflicts.length, pairs: pairNames }));
       }
       if (brokenAffinities.length > 0) {
         const affNames = brokenAffinities.map(([a, b]) => `${nameMap.get(a) || '?'} 🤝 ${nameMap.get(b) || '?'}`).join('; ');
-        parts.push(`${brokenAffinities.length} parella${brokenAffinities.length > 1 ? 'es' : ''} "junts" separada (${affNames})`);
+        parts.push(t(brokenAffinities.length === 1 ? 'diag.brokenAffOne' : 'diag.brokenAffMany', { n: brokenAffinities.length, pairs: affNames }));
       }
-      headline = `Atenció: ${parts.join(' · ')}.`;
+      headline = t('diag.attentionPrefix', { parts: parts.join(' · ') });
       if (oddCycles.length > 0) {
         const cycleNames = oddCycles[0].map((id) => nameMap.get(id) || id).join(' ≠ ');
-        details.push(`Hi ha un cicle senar d'incompatibilitats (${cycleNames}) impossible de separar en 2 grups.`);
+        details.push(t('diag.oddCycleDetail', { names: cycleNames }));
       }
     } else {
       const genderDiff = Math.max(Math.abs(stats.A.F - stats.B.F), Math.abs(stats.A.M - stats.B.M));
@@ -1743,20 +1815,36 @@
       );
       if (genderDiff > 1 || autoDiff > 1) {
         statusClass = 'status-warn';
-        headline = 'Proposta generada amb lleugers desajustos per restriccions (relacions o alumnes fixats).';
+        headline = t('diag.warnRestrictionsHeadline');
       }
     }
 
     const pills = [
-      `Incompatibilitats: ${conflicts.length === 0 ? '0 conflictes ✓' : `${conflicts.length} conflictes`}`,
-      `Sexe: A(${stats.A.F}F/${stats.A.M}M) · B(${stats.B.F}F/${stats.B.M}M)`,
-      `Autonomia: A(${stats.A.referent}✦/${stats.A.autonom}★/${stats.A.puntual}◐/${stats.A.suport}✚) · B(${stats.B.referent}✦/${stats.B.autonom}★/${stats.B.puntual}◐/${stats.B.suport}✚)`
+      t('diag.pillIncompat', { value: conflicts.length === 0 ? t('diag.pillZeroConflicts') : t('diag.pillConflicts', { n: conflicts.length }) }),
+      t('diag.pillGender', {
+        aF: stats.A.F,
+        aM: stats.A.M,
+        bF: stats.B.F,
+        bM: stats.B.M,
+        cF: t('gender.code.F'),
+        cM: t('gender.code.M')
+      }),
+      t('diag.pillAutonomy', {
+        aR: stats.A.referent,
+        aA: stats.A.autonom,
+        aP: stats.A.puntual,
+        aS: stats.A.suport,
+        bR: stats.B.referent,
+        bA: stats.B.autonom,
+        bP: stats.B.puntual,
+        bS: stats.B.suport
+      })
     ];
     if (cls.affinities.length > 0) {
-      pills.push(`Junts: ${brokenAffinities.length === 0 ? 'Tots respectats ✓' : `${brokenAffinities.length} separats`}`);
+      pills.push(t('diag.pillTogether', { value: brokenAffinities.length === 0 ? t('diag.pillAllRespected') : t('diag.pillSeparated', { n: brokenAffinities.length }) }));
     }
     if (hasPrevData && avgFreshPercent !== null) {
-      pills.push(`Renovació: ${avgFreshPercent}% companys nous`);
+      pills.push(t('diag.pillRenewal', { pct: avgFreshPercent }));
     }
 
     el.diagnosticBanner.className = `diagnostic-banner ${statusClass}`;
@@ -1768,19 +1856,19 @@
   }
 
   function renderGroupMetrics(countEl, metricsEl, gStats, hasPrevData, isPublicView) {
-    countEl.textContent = `${gStats.total} ${gStats.total === 1 ? 'alumne' : 'alumnes'}`;
+    countEl.textContent = t(gStats.total === 1 ? 'metrics.studentOne' : 'metrics.studentMany', { n: gStats.total });
     if (isPublicView) {
       metricsEl.innerHTML = '';
       return;
     }
     const tags = [
-      `Nenes: ${gStats.F} · Nens: ${gStats.M}${gStats.X ? ` · Altre: ${gStats.X}` : ''}`,
+      `${t('gender.plural.F')}: ${gStats.F} · ${t('gender.plural.M')}: ${gStats.M}${gStats.X ? ` · ${t('gender.plural.X')}: ${gStats.X}` : ''}`,
       `✦ ${gStats.referent} · ★ ${gStats.autonom} · ◐ ${gStats.puntual} · ✚ ${gStats.suport}`
     ];
     if (hasPrevData) {
-      tags.push(`Abans: ${gStats.fromPrevA} d'A · ${gStats.fromPrevB} de B`);
+      tags.push(t('metrics.prevMix', { a: gStats.fromPrevA, b: gStats.fromPrevB }));
     }
-    metricsEl.innerHTML = tags.map((t) => `<span class="metric-tag">${escapeHtml(t)}</span>`).join('');
+    metricsEl.innerHTML = tags.map((tStr) => `<span class="metric-tag">${escapeHtml(tStr)}</span>`).join('');
   }
 
   function showSwapImpactPreview(cls, id1, id2, currentEval) {
@@ -1826,14 +1914,18 @@
     );
 
     const parts = [
-      `Conflictes: ${nextEval.conflicts.length} (${deltaConf >= 0 ? `+${deltaConf}` : deltaConf})`,
-      `Desequilibri sexe máx: ±${nextGenderDiff}`,
-      `Desequilibri autonomia máx: ±${nextAutoDiff}`
+      t('swap.conflicts', { n: nextEval.conflicts.length, delta: deltaConf >= 0 ? `+${deltaConf}` : deltaConf }),
+      t('swap.genderDiff', { n: nextGenderDiff }),
+      t('swap.autoDiff', { n: nextAutoDiff })
     ];
-    if (cls.affinities.length > 0) parts.push(`Junts separats: ${nextEval.brokenAffinities.length} (${deltaAff >= 0 ? `+${deltaAff}` : deltaAff})`);
-    if (currentEval.hasPrevData) parts.push(`Parelles repetides: ${deltaRep === 0 ? 'igual' : deltaRep > 0 ? `+${deltaRep}` : deltaRep}`);
+    if (cls.affinities.length > 0) {
+      parts.push(t('swap.brokenAff', { n: nextEval.brokenAffinities.length, delta: deltaAff >= 0 ? `+${deltaAff}` : deltaAff }));
+    }
+    if (currentEval.hasPrevData) {
+      parts.push(t('swap.repeatedPairs', { delta: deltaRep === 0 ? t('swap.same') : deltaRep > 0 ? `+${deltaRep}` : deltaRep }));
+    }
 
-    el.swapPreviewBanner.innerHTML = `<strong>Previsualització (${escapeHtml(s1.name)} ↔ ${escapeHtml(s2.name)}):</strong> ${escapeHtml(parts.join(' · '))}`;
+    el.swapPreviewBanner.innerHTML = `<strong>${escapeHtml(t('swap.previewTitle', { name1: s1.name, name2: s2.name }))}</strong> ${escapeHtml(parts.join(' · '))}`;
     el.swapPreviewBanner.hidden = false;
   }
 
@@ -1841,7 +1933,7 @@
     ulEl.innerHTML = '';
     const frag = document.createDocumentFragment();
     const otherGroup = groupKey === 'A' ? 'B' : 'A';
-    const otherGroupName = groupKey === 'A' ? (cls.groupBName || 'Grup B') : (cls.groupAName || 'Grup A');
+    const otherGroupName = groupKey === 'A' ? (cls.groupBName || t('defaults.groupBShort')) : (cls.groupAName || t('defaults.groupAShort'));
 
     const affSet = new Set();
     for (const [a, b] of cls.affinities) {
@@ -1875,28 +1967,28 @@
 
       const gBadge = document.createElement('span');
       gBadge.className = 'badge badge-gender';
-      gBadge.textContent = GENDER_META[s.gender].short;
+      gBadge.textContent = getGenderLabel(s.gender, true);
       badges.appendChild(gBadge);
 
       if (s.autonomy && AUTONOMY_META[s.autonomy]) {
         const aMeta = AUTONOMY_META[s.autonomy];
         const aBadge = document.createElement('span');
         aBadge.className = `badge badge-${s.autonomy}`;
-        aBadge.textContent = `${aMeta.icon} ${aMeta.short}`;
+        aBadge.textContent = `${aMeta.icon} ${getAutonomyLabel(s.autonomy, true)}`;
         badges.appendChild(aBadge);
       }
 
       if (s.tag && TAG_META[s.tag]) {
         const tBadge = document.createElement('span');
         tBadge.className = 'badge badge-tag';
-        tBadge.textContent = TAG_META[s.tag].short;
+        tBadge.textContent = getTagLabel(s.tag, true);
         badges.appendChild(tBadge);
       }
 
       if (s.prevGroup) {
         const pBadge = document.createElement('span');
         pBadge.className = 'badge badge-prev';
-        pBadge.textContent = `Abans: ${s.prevGroup}`;
+        pBadge.textContent = t('card.prevPrefix', { group: s.prevGroup });
         badges.appendChild(pBadge);
       }
 
@@ -1904,7 +1996,7 @@
       if (repInfo) {
         const rBadge = document.createElement('span');
         rBadge.className = 'badge badge-repeat';
-        rBadge.textContent = `Repeteix ${repInfo.repeated}/${Math.max(0, studentsInGroup.length - 1)}`;
+        rBadge.textContent = t('card.repeats', { rep: repInfo.repeated, total: Math.max(0, studentsInGroup.length - 1) });
         badges.appendChild(rBadge);
       }
 
@@ -1912,14 +2004,14 @@
         const isBroken = evalRes.brokenAffinityStudentIds.has(s.id);
         const afBadge = document.createElement('span');
         afBadge.className = isBroken ? 'badge badge-conflict' : 'badge badge-affinity';
-        afBadge.textContent = isBroken ? '⚠ Separat/da' : '🤝 Junts';
+        afBadge.textContent = isBroken ? t('card.separated') : t('card.together');
         badges.appendChild(afBadge);
       }
 
       if (isConflict) {
         const cBadge = document.createElement('span');
         cBadge.className = 'badge badge-conflict';
-        cBadge.textContent = '⚠ Incompatible';
+        cBadge.textContent = t('card.incompatible');
         badges.appendChild(cBadge);
       }
 
@@ -1931,8 +2023,8 @@
       const pinBtn = document.createElement('button');
       pinBtn.type = 'button';
       pinBtn.className = `icon-btn${s.pin === groupKey ? ' is-active' : ''}`;
-      pinBtn.textContent = s.pin === groupKey ? 'Fixat' : 'Fixa';
-      pinBtn.title = s.pin === groupKey ? `Desbloqueja ${s.name}` : `Fixa ${s.name} al grup ${groupKey}`;
+      pinBtn.textContent = s.pin === groupKey ? t('card.pinned') : t('card.pin');
+      pinBtn.title = s.pin === groupKey ? t('card.unpinTitle', { name: s.name }) : t('card.pinTitle', { name: s.name, group: groupKey });
       pinBtn.addEventListener('click', () => {
         s.pin = s.pin === groupKey ? '' : groupKey;
         saveState();
@@ -1943,7 +2035,7 @@
       const swapBtn = document.createElement('button');
       swapBtn.type = 'button';
       swapBtn.className = `icon-btn${isSelected ? ' is-active' : ''}`;
-      swapBtn.textContent = isSelected ? 'Seleccionat' : 'Canvia';
+      swapBtn.textContent = isSelected ? t('card.selected') : t('card.swap');
       swapBtn.addEventListener('mouseenter', () => {
         if (selectedSwapId && selectedSwapId !== s.id) showSwapImpactPreview(cls, selectedSwapId, s.id, evalRes);
       });
@@ -1956,7 +2048,7 @@
       moveBtn.type = 'button';
       moveBtn.className = 'icon-btn';
       moveBtn.textContent = groupKey === 'A' ? '→ B' : '← A';
-      moveBtn.setAttribute('aria-label', `Mou ${s.name} a ${otherGroupName}`);
+      moveBtn.setAttribute('aria-label', t('card.moveAria', { name: s.name, group: otherGroupName }));
       moveBtn.addEventListener('click', () => moveStudentToGroup(cls, s.id, otherGroup));
 
       actions.append(pinBtn, swapBtn, moveBtn);
@@ -1971,7 +2063,7 @@
     if (!selectedSwapId) {
       selectedSwapId = studentId;
       renderResults(cls);
-      el.swapPreviewBanner.textContent = 'Ara selecciona un alumne de l’altre mig grup per previsualitzar i intercanviar.';
+      el.swapPreviewBanner.textContent = t('swap.selectOther');
       el.swapPreviewBanner.hidden = false;
       return;
     }
@@ -1997,7 +2089,7 @@
     selectedSwapId = null;
     saveState();
     renderResults(cls);
-    showToast('Alumnes intercanviats. Pots desfer amb "↩ Desfés".');
+    showToast(t('toast.swapped'));
   }
 
   function moveStudentToGroup(cls, studentId, targetGroup) {
@@ -2051,11 +2143,11 @@
   function openIncompatModal(preselectStudentId = null) {
     const cls = getActiveClass();
     if (cls.students.length < 2) {
-      showToast('Cal tenir almenys 2 alumnes per definir relacions.');
+      showToast(t('toast.needTwoForRelations'));
       return;
     }
 
-    const sorted = cls.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'ca'));
+    const sorted = cls.students.slice().sort((a, b) => a.name.localeCompare(b.name, currentLocale()));
     el.incompatA.innerHTML = '';
     el.incompatB.innerHTML = '';
 
@@ -2082,14 +2174,14 @@
 
     if (cycles.length > 0) {
       const names = cycles[0].map((id) => nameMap.get(id) || id).join(' ≠ ');
-      el.incompatWarning.textContent = `Atenció: existeix un cicle tancat d'incompatibilitats (${names}) impossible de separar en només 2 grups.`;
+      el.incompatWarning.textContent = t('relations.oddCycleWarning', { names });
       el.incompatWarning.hidden = false;
     } else {
       el.incompatWarning.hidden = true;
     }
 
     if (cls.incompatibilities.length === 0 && cls.affinities.length === 0) {
-      el.incompatListWrap.innerHTML = '<p class="dialog-help">Encara no hi ha cap relació definida.</p>';
+      el.incompatListWrap.innerHTML = `<p class="dialog-help">${escapeHtml(t('relations.empty'))}</p>`;
       return;
     }
 
@@ -2098,12 +2190,12 @@
       const row = document.createElement('div');
       row.className = 'incompat-pair-item';
       const label = document.createElement('span');
-      const symbol = type === 'incompat' ? '≠ (No junts)' : '🤝 (Anar junts)';
-      label.innerHTML = `<strong>${escapeHtml(nameMap.get(idA) || '?')}</strong> ${symbol} <strong>${escapeHtml(nameMap.get(idB) || '?')}</strong>`;
+      const symbol = type === 'incompat' ? t('relations.symbolIncompat') : t('relations.symbolAffinity');
+      label.innerHTML = `<strong>${escapeHtml(nameMap.get(idA) || '?')}</strong> ${escapeHtml(symbol)} <strong>${escapeHtml(nameMap.get(idB) || '?')}</strong>`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn-ghost btn-sm btn-danger-text';
-      btn.textContent = 'Elimina';
+      btn.textContent = t('common.delete');
       btn.addEventListener('click', () => {
         const targetKey = normalizePairString(idA, idB);
         if (type === 'incompat') {
@@ -2130,11 +2222,12 @@
 
   function renderHistoryModal(cls) {
     if (cls.history.length === 0) {
-      el.historyList.innerHTML = '<p class="dialog-help">Encara no hi ha cap trimestre desat a l’historial d’aquesta classe. Prem <strong>Desa trimestre</strong> quan tinguis una proposta generada.</p>';
+      el.historyList.innerHTML = `<p class="dialog-help">${t('history.emptyHtml')}</p>`;
       return;
     }
 
     const nameMap = new Map(cls.students.map((s) => [s.id, s.name]));
+    const loc = currentLocale();
     el.historyList.innerHTML = '';
 
     for (let i = cls.history.length - 1; i >= 0; i--) {
@@ -2145,7 +2238,7 @@
       const top = document.createElement('div');
       top.className = 'history-card-top';
       const title = document.createElement('div');
-      title.innerHTML = `<strong>${escapeHtml(term.label)}</strong> <small>(${new Date(term.createdAt).toLocaleDateString('ca-ES')})</small>`;
+      title.innerHTML = `<strong>${escapeHtml(term.label)}</strong> <small>(${new Date(term.createdAt).toLocaleDateString(loc)})</small>`;
 
       const btns = document.createElement('div');
       btns.className = 'row-actions';
@@ -2153,7 +2246,7 @@
       const applyPrevBtn = document.createElement('button');
       applyPrevBtn.type = 'button';
       applyPrevBtn.className = 'btn btn-secondary btn-sm';
-      applyPrevBtn.textContent = 'Usa com a trim. ant.';
+      applyPrevBtn.textContent = t('history.useAsPrev');
       applyPrevBtn.addEventListener('click', () => {
         const setA = new Set(term.groupAIds || []);
         const setB = new Set(term.groupBIds || []);
@@ -2162,13 +2255,13 @@
         });
         saveState();
         renderAll();
-        showToast(`"${term.label}" aplicat com a trimestre anterior.`);
+        showToast(t('toast.historyAppliedPrev', { label: term.label }));
       });
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'btn btn-ghost btn-sm btn-danger-text';
-      delBtn.textContent = 'Elimina';
+      delBtn.textContent = t('common.delete');
       delBtn.addEventListener('click', () => {
         cls.history = cls.history.filter((h) => h.id !== term.id);
         saveState();
@@ -2181,11 +2274,12 @@
 
       const cols = document.createElement('div');
       cols.className = 'history-card-cols';
-      const namesA = (term.groupAIds || []).map((id) => nameMap.get(id) || '(baixa)').join(', ');
-      const namesB = (term.groupBIds || []).map((id) => nameMap.get(id) || '(baixa)').join(', ');
+      const dropped = t('history.droppedOut');
+      const namesA = (term.groupAIds || []).map((id) => nameMap.get(id) || dropped).join(', ');
+      const namesB = (term.groupBIds || []).map((id) => nameMap.get(id) || dropped).join(', ');
       cols.innerHTML = `
-        <div><strong>${escapeHtml(term.groupAName || 'Grup A')} (${(term.groupAIds || []).length}):</strong> ${escapeHtml(namesA)}</div>
-        <div><strong>${escapeHtml(term.groupBName || 'Grup B')} (${(term.groupBIds || []).length}):</strong> ${escapeHtml(namesB)}</div>
+        <div><strong>${escapeHtml(term.groupAName || t('defaults.groupAShort'))} (${(term.groupAIds || []).length}):</strong> ${escapeHtml(namesA)}</div>
+        <div><strong>${escapeHtml(term.groupBName || t('defaults.groupBShort'))} (${(term.groupBIds || []).length}):</strong> ${escapeHtml(namesB)}</div>
       `;
 
       card.append(top, cols);
@@ -2195,11 +2289,11 @@
 
   function openMatrixModal() {
     const cls = getActiveClass();
-    const sorted = cls.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'ca'));
+    const sorted = cls.students.slice().sort((a, b) => a.name.localeCompare(b.name, currentLocale()));
     const { counts, termCount } = buildCoOccurrenceMatrixDetailed(sorted, cls.history);
 
     if (termCount === 0) {
-      el.matrixContainer.innerHTML = '<p class="dialog-help" style="padding:1rem;">Encara no hi ha dades de trimestres anteriors ni historial desat per construir la matriu.</p>';
+      el.matrixContainer.innerHTML = `<p class="dialog-help" style="padding:1rem;">${escapeHtml(t('matrix.empty'))}</p>`;
       el.dialogMatrix.showModal();
       return;
     }
@@ -2242,7 +2336,7 @@
           const val = counts[i][j];
           td.textContent = String(val);
           td.className = val === 0 ? 'mat-0' : val === 1 ? 'mat-1' : 'mat-2';
-          td.title = `${sorted[i].name} i ${sorted[j].name}: ${val} coincidència(es)`;
+          td.title = t('matrix.cellTitle', { name1: sorted[i].name, name2: sorted[j].name, val });
         }
         tr.appendChild(td);
       }
@@ -2270,7 +2364,7 @@
   function runGeneration(extraSeedOffset = 0) {
     const cls = getActiveClass();
     if (cls.students.length < 2) {
-      showToast('Afegeix almenys 2 alumnes per generar els grups.');
+      showToast(t('toast.needTwoForGroups'));
       return;
     }
 
@@ -2300,15 +2394,16 @@
   function exportCsv(cls) {
     if (!cls.lastResult) return;
     const studentMap = new Map(cls.students.map((s) => [s.id, s]));
-    const gA = cls.groupAName || 'Mig Grup A';
-    const gB = cls.groupBName || 'Mig Grup B';
+    const loc = currentLocale();
+    const gA = cls.groupAName || getDefaultGroupA();
+    const gB = cls.groupBName || getDefaultGroupB();
 
     const rows = cls.publicView
-      ? [['Mig Grup', 'Nom i cognoms']]
-      : [['Mig Grup', 'Nom i cognoms', 'Sexe', 'Autonomia', 'Trimestre anterior', 'Etiqueta']];
+      ? [[t('sheets.colHalfGroup'), t('sheets.colName')]]
+      : [[t('sheets.colHalfGroup'), t('sheets.colName'), t('sheets.colGender'), t('sheets.colAutonomy'), t('sheets.colPrev'), t('sheets.colTag')]];
 
     const pushGroup = (label, ids) => {
-      const sorted = ids.map((id) => studentMap.get(id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'ca'));
+      const sorted = ids.map((id) => studentMap.get(id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, loc));
       for (const s of sorted) {
         if (cls.publicView) {
           rows.push([label, s.name]);
@@ -2316,10 +2411,10 @@
           rows.push([
             label,
             s.name,
-            GENDER_META[s.gender].label,
-            AUTONOMY_META[s.autonomy]?.label || 'Sense definir',
-            s.prevGroup ? `Grup ${s.prevGroup}` : 'Cap',
-            TAG_META[s.tag || '']?.label || 'Cap'
+            getGenderLabel(s.gender),
+            getAutonomyLabel(s.autonomy),
+            s.prevGroup ? t('sheets.prevGroupPrefix', { group: s.prevGroup }) : t('tag.none'),
+            getTagLabel(s.tag || '')
           ]);
         }
       }
@@ -2331,34 +2426,35 @@
     const csvContent = '\uFEFF' + rows.map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     triggerDownload(blob, `${slugify(cls.name)}_mitjos_grups.csv`);
-    showToast('Fitxer CSV exportat.');
+    showToast(t('toast.csvExported'));
   }
 
   function copyGroupsToClipboard(cls) {
     if (!cls.lastResult) return;
     const studentMap = new Map(cls.students.map((s) => [s.id, s]));
+    const loc = currentLocale();
     const formatList = (ids) =>
       ids
         .map((id) => studentMap.get(id))
         .filter(Boolean)
-        .sort((a, b) => a.name.localeCompare(b.name, 'ca'))
+        .sort((a, b) => a.name.localeCompare(b.name, loc))
         .map((s, idx) => `${idx + 1}. ${s.name}`)
         .join('\n');
 
-    const gA = cls.groupAName || 'Mig Grup A';
-    const gB = cls.groupBName || 'Mig Grup B';
+    const gA = cls.groupAName || getDefaultGroupA();
+    const gB = cls.groupBName || getDefaultGroupB();
     const text = `${cls.name}\n\n${gA} (${cls.lastResult.groupAIds.length}):\n${formatList(cls.lastResult.groupAIds)}\n\n${gB} (${cls.lastResult.groupBIds.length}):\n${formatList(cls.lastResult.groupBIds)}`;
-    copyText(text, 'Llistats copiats al porta-retalls.');
+    copyText(text, t('toast.copiedList'));
   }
 
   function copyText(text, okMsg) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(
         () => showToast(okMsg),
-        () => showToast('No s’ha pogut copiar automàticament.')
+        () => showToast(t('toast.copyFailed'))
       );
     } else {
-      showToast('El navegador no permet copiar automàticament.');
+      showToast(t('toast.copyUnsupported'));
     }
   }
 
@@ -2374,7 +2470,85 @@
   }
 
   function slugify(str) {
-    return (str || 'classe').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    return (str || t('defaults.classSlugFallback')).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  }
+
+  function applyStaticTranslations() {
+    document.documentElement.lang = I18N ? I18N.getLang() : 'ca';
+    document.title = t('meta.title');
+    const descMeta = document.querySelector('meta[name="description"]');
+    if (descMeta) descMeta.setAttribute('content', t('meta.description'));
+
+    document.querySelectorAll('[data-i18n]').forEach((node) => {
+      node.textContent = t(node.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach((node) => {
+      node.innerHTML = t(node.dataset.i18nHtml);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+      node.setAttribute('placeholder', t(node.dataset.i18nPlaceholder));
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((node) => {
+      node.setAttribute('title', t(node.dataset.i18nTitle));
+    });
+    document.querySelectorAll('[data-i18n-aria-label]').forEach((node) => {
+      node.setAttribute('aria-label', t(node.dataset.i18nAriaLabel));
+    });
+    document.querySelectorAll('[data-i18n-alt]').forEach((node) => {
+      node.setAttribute('alt', t(node.dataset.i18nAlt));
+    });
+  }
+
+  function applyLanguage(lang, persist = true) {
+    const resolved = I18N ? I18N.setLang(lang) : 'ca';
+    if (persist) {
+      try {
+        localStorage.setItem(LANG_KEY, resolved);
+      } catch (_) {}
+    }
+    if (el.langSelect) {
+      el.langSelect.value = resolved;
+    }
+
+    // Actualitza noms per defecte de grups/classe buida sense sobreescriure noms personalitzats
+    if (I18N) {
+      const nextGroupA = getDefaultGroupA(resolved);
+      const nextGroupB = getDefaultGroupB(resolved);
+      const nextFirstClass = t('defaults.firstClass', {}, resolved);
+      let mutated = false;
+      for (const cls of state.classes) {
+        if (!cls.groupAName || I18N.DEFAULT_GROUP_A_NAMES.has(cls.groupAName)) {
+          if (cls.groupAName !== nextGroupA) {
+            cls.groupAName = nextGroupA;
+            mutated = true;
+          }
+        }
+        if (!cls.groupBName || I18N.DEFAULT_GROUP_B_NAMES.has(cls.groupBName)) {
+          if (cls.groupBName !== nextGroupB) {
+            cls.groupBName = nextGroupB;
+            mutated = true;
+          }
+        }
+        if (
+          cls.students.length === 0 &&
+          cls.history.length === 0 &&
+          I18N.DEFAULT_FIRST_CLASS_NAMES.has(cls.name) &&
+          cls.name !== nextFirstClass
+        ) {
+          cls.name = nextFirstClass;
+          mutated = true;
+        }
+      }
+      if (mutated && persist) saveState();
+    }
+
+    applyStaticTranslations();
+    renderAll();
+
+    if (el.dialogSheets && el.dialogSheets.open) {
+      const mode = document.querySelector('input[name="sheets-format"]:checked')?.value || 'columns';
+      el.sheetsPreviewTextarea.value = formatGroupsForSheets(getActiveClass(), mode);
+    }
   }
 
   function bindEvents() {
@@ -2390,14 +2564,14 @@
 
     el.btnNewClass.addEventListener('click', () => {
       classDialogMode = 'new';
-      el.classDialogTitle.textContent = 'Nova classe';
+      el.classDialogTitle.textContent = t('classDialog.newTitle');
       el.classNameInput.value = '';
       el.dialogClass.showModal();
     });
 
     el.btnRenameClass.addEventListener('click', () => {
       classDialogMode = 'rename';
-      el.classDialogTitle.textContent = 'Canvia el nom de la classe';
+      el.classDialogTitle.textContent = t('classDialog.renameTitle');
       el.classNameInput.value = getActiveClass().name;
       el.dialogClass.showModal();
     });
@@ -2410,10 +2584,10 @@
         const cls = createEmptyClass(name);
         state.classes.push(cls);
         state.activeClassId = cls.id;
-        showToast(`Classe "${name}" creada.`);
+        showToast(t('toast.classCreated', { name }));
       } else {
         getActiveClass().name = name;
-        showToast(`Classe reanomenada a "${name}".`);
+        showToast(t('toast.classRenamed', { name }));
       }
       selectedSwapId = null;
       saveState();
@@ -2425,9 +2599,9 @@
       if (state.classes.length <= 1) return;
       const cls = getActiveClass();
       const ok = await askConfirm(
-        'Elimina la classe',
-        `Segur que vols eliminar "${cls.name}" i totes les seves dades locals?`,
-        'Elimina classe'
+        t('confirm.deleteClassTitle'),
+        t('confirm.deleteClassMsg', { name: cls.name }),
+        t('confirm.deleteClassBtn')
       );
       if (!ok) return;
       state.classes = state.classes.filter((c) => c.id !== cls.id);
@@ -2435,7 +2609,7 @@
       selectedSwapId = null;
       saveState();
       renderAll();
-      showToast(`Classe "${cls.name}" eliminada.`);
+      showToast(t('toast.classDeleted', { name: cls.name }));
     });
 
     const loadDemoAction = () => {
@@ -2446,7 +2620,7 @@
       saveState();
       renderAll();
       runGeneration(1);
-      showToast('Exemple de 4t A carregat i mitjos grups generats.');
+      showToast(t('toast.demoLoaded', { name: demo.name }));
     };
 
     el.btnLoadDemo.addEventListener('click', loadDemoAction);
@@ -2456,7 +2630,7 @@
       e.preventDefault();
       const name = el.newName.value.trim();
       if (!name) {
-        el.addError.textContent = 'Escriu el nom de l’alumne/a.';
+        el.addError.textContent = t('toast.enterStudentName');
         el.addError.hidden = false;
         el.newName.focus();
         return;
@@ -2490,7 +2664,7 @@
       const lines = el.pasteTextarea.value.split(/\r?\n/);
       const imported = lines.map(parsePastedLine).filter(Boolean);
       if (imported.length === 0) {
-        showToast('No s’ha detectat cap nom vàlid.');
+        showToast(t('toast.noValidNames'));
         return;
       }
       const cls = getActiveClass();
@@ -2514,7 +2688,7 @@
       saveState();
       el.dialogPaste.close();
       renderAll();
-      showToast(`Importats ${imported.length} alumnes.`);
+      showToast(t('toast.importedCount', { n: imported.length }));
     });
 
     // Importació en 2 blocs del trimestre anterior
@@ -2529,7 +2703,7 @@
       const cls = getActiveClass();
       const { assigned, unmatched } = matchPrevGroupBlocks(cls.students, el.prevBlockA.value, el.prevBlockB.value);
       if (assigned.size === 0) {
-        el.prevBlocksFeedback.textContent = 'No s’ha pogut emparellar cap nom amb la llista actual de la classe.';
+        el.prevBlocksFeedback.textContent = t('prevBlocks.noneMatched');
         el.prevBlocksFeedback.hidden = false;
         return;
       }
@@ -2539,11 +2713,15 @@
       saveState();
       renderAll();
       if (unmatched.length > 0) {
-        el.prevBlocksFeedback.textContent = `Assignats ${assigned.size} alumnes. Noms no trobats (${unmatched.length}): ${unmatched.join(', ')}`;
+        el.prevBlocksFeedback.textContent = t('prevBlocks.partialMatched', {
+          assigned: assigned.size,
+          count: unmatched.length,
+          names: unmatched.join(', ')
+        });
         el.prevBlocksFeedback.hidden = false;
       } else {
         el.dialogPrevBlocks.close();
-        showToast(`Trimestre anterior aplicat a ${assigned.size} alumnes.`);
+        showToast(t('toast.prevAppliedCount', { n: assigned.size }));
       }
     });
 
@@ -2560,9 +2738,9 @@
     el.btnClearStudents.addEventListener('click', async () => {
       const cls = getActiveClass();
       const ok = await askConfirm(
-        'Buida la llista d’alumnes',
-        `Vols esborrar tots els ${cls.students.length} alumnes de "${cls.name}"?`,
-        'Buida llista'
+        t('confirm.clearStudentsTitle'),
+        t('confirm.clearStudentsMsg', { n: cls.students.length, name: cls.name }),
+        t('confirm.clearStudentsBtn')
       );
       if (!ok) return;
       cls.students = [];
@@ -2572,7 +2750,7 @@
       selectedSwapId = null;
       saveState();
       renderAll();
-      showToast('Llista buidada.');
+      showToast(t('toast.listCleared'));
     });
 
     // Relacions (No junts / Anar junts)
@@ -2584,14 +2762,14 @@
       const b = el.incompatB.value;
       const type = el.relationType.value;
       if (!a || !b || a === b) {
-        showToast('Selecciona dos alumnes diferents.');
+        showToast(t('toast.selectTwoDifferent'));
         return;
       }
       const key = normalizePairString(a, b);
       const existsInc = cls.incompatibilities.some(([x, y]) => normalizePairString(x, y) === key);
       const existsAff = cls.affinities.some(([x, y]) => normalizePairString(x, y) === key);
       if (existsInc || existsAff) {
-        showToast('Aquesta parella ja té una relació definida.');
+        showToast(t('toast.pairExists'));
         return;
       }
       if (type === 'incompat') cls.incompatibilities.push(makePairKey(a, b));
@@ -2605,11 +2783,10 @@
     el.btnHistory.addEventListener('click', openHistoryModal);
     el.btnMatrix.addEventListener('click', openMatrixModal);
 
-    const formatOrdinal = (n) => (n === 1 ? '1r' : n === 2 ? '2n' : n === 3 ? '3r' : `${n}è`);
     el.btnSaveTerm.addEventListener('click', () => {
       const cls = getActiveClass();
       const nextNum = cls.history.length + 1;
-      el.termLabelInput.value = `${formatOrdinal(nextNum)} Trimestre`;
+      el.termLabelInput.value = I18N ? I18N.formatDefaultTermLabel(nextNum) : `Trimestre ${nextNum}`;
       el.applyAsPrevCheckbox.checked = true;
       el.dialogSaveTerm.showModal();
     });
@@ -2618,13 +2795,13 @@
       e.preventDefault();
       const cls = getActiveClass();
       if (!cls.lastResult) return;
-      const label = el.termLabelInput.value.trim() || `Trimestre ${cls.history.length + 1}`;
+      const label = el.termLabelInput.value.trim() || t('defaults.termFallback', { n: cls.history.length + 1 });
       cls.history.push({
         id: uid('term'),
         label,
         createdAt: new Date().toISOString(),
-        groupAName: cls.groupAName || 'Mig Grup A',
-        groupBName: cls.groupBName || 'Mig Grup B',
+        groupAName: cls.groupAName || getDefaultGroupA(),
+        groupBName: cls.groupBName || getDefaultGroupB(),
         groupAIds: cls.lastResult.groupAIds.slice(),
         groupBIds: cls.lastResult.groupBIds.slice()
       });
@@ -2640,7 +2817,7 @@
       saveState();
       el.dialogSaveTerm.close();
       renderAll();
-      showToast(`"${label}" desat a l'historial de la classe.`);
+      showToast(t('toast.termSaved', { label }));
     });
 
     // Mode pissarra / porta d'aula
@@ -2664,8 +2841,8 @@
 
     const syncGroupNames = () => {
       const cls = getActiveClass();
-      cls.groupAName = el.groupAName.value.trim() || 'Mig Grup A';
-      cls.groupBName = el.groupBName.value.trim() || 'Mig Grup B';
+      cls.groupAName = el.groupAName.value.trim() || getDefaultGroupA();
+      cls.groupBName = el.groupBName.value.trim() || getDefaultGroupB();
       saveState();
       renderResults(cls);
     };
@@ -2718,7 +2895,7 @@
       selectedSwapId = null;
       saveState();
       renderResults(cls);
-      showToast('S’ha desfet l’últim canvi.');
+      showToast(t('toast.undone'));
     });
 
     // Google Sheets / TSV export modal
@@ -2738,14 +2915,14 @@
     });
 
     el.btnCopySheets.addEventListener('click', () => {
-      copyText(el.sheetsPreviewTextarea.value, 'Taula copiada! Enganxa-la amb Ctrl+V dins de Google Sheets.');
+      copyText(el.sheetsPreviewTextarea.value, t('toast.sheetsCopied'));
     });
 
     el.btnDownloadTsv.addEventListener('click', () => {
       const cls = getActiveClass();
       const blob = new Blob([el.sheetsPreviewTextarea.value], { type: 'text/tab-separated-values;charset=utf-8;' });
       triggerDownload(blob, `${slugify(cls.name)}_google_sheets.tsv`);
-      showToast('Fitxer .tsv descarregat.');
+      showToast(t('toast.tsvDownloaded'));
     });
 
     el.btnCopyGroups.addEventListener('click', () => copyGroupsToClipboard(getActiveClass()));
@@ -2762,7 +2939,7 @@
       const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
       const dateStr = new Date().toISOString().slice(0, 10);
       triggerDownload(blob, `mitjos_grups_copia_${dateStr}.json`);
-      el.backupFeedback.textContent = 'Còpia JSON descarregada correctament.';
+      el.backupFeedback.textContent = t('backup.downloaded');
       el.backupFeedback.hidden = false;
     });
 
@@ -2774,7 +2951,7 @@
         try {
           const parsed = JSON.parse(String(reader.result));
           if (!parsed || !Array.isArray(parsed.classes) || parsed.classes.length === 0) {
-            throw new Error('Format no vàlid');
+            throw new Error('Invalid format');
           }
           parsed.classes.forEach(normalizeClass);
           state = parsed;
@@ -2784,10 +2961,10 @@
           selectedSwapId = null;
           saveState();
           renderAll();
-          el.backupFeedback.textContent = `S'han restaurat ${state.classes.length} classe(s) correctament.`;
+          el.backupFeedback.textContent = t('backup.restored', { n: state.classes.length });
           el.backupFeedback.hidden = false;
         } catch (_) {
-          showToast('El fitxer JSON no té un format vàlid.');
+          showToast(t('toast.invalidJson'));
         } finally {
           el.inputImportJson.value = '';
         }
@@ -2796,6 +2973,11 @@
     });
 
     el.btnHelp.addEventListener('click', () => el.dialogHelp.showModal());
+
+    // Selector d'idioma (Català / Castellano / Euskara / Galego / English)
+    if (el.langSelect) {
+      el.langSelect.addEventListener('change', () => applyLanguage(el.langSelect.value, true));
+    }
 
     // Selector de tema (Clar / Fosc / Dispositiu)
     const applyTheme = (theme) => {
@@ -2825,5 +3007,5 @@
   setupDialogFallbacks();
   setupDropZones();
   bindEvents();
-  renderAll();
+  applyLanguage(initialLang, false);
 })(typeof window !== 'undefined' ? window : globalThis);
