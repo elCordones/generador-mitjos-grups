@@ -38,9 +38,15 @@
   - [x] Diàleg d'ajuda ampliat amb guia breu de totes les funcionalitats en els 5 idiomes.
   - [x] Validació amb 13 proves unitàries a `tests/solver.test.js` i verificació via `file://` a Chrome headless (5 idiomes, 320px, 768px, 1024px, 1440px: 0 desbordaments, 0 excepcions).
 - **Punt exacte on ens hem quedat**:
-  - Implementat, verificat i publicat a GitHub i GitHub Pages el suport multiidioma complet (`ca`, `es`, `eu`, `gl`, `en`).
+  - Sessió tancada (`2026-12-02`) amb el suport multiidioma complet (`ca`, `es`, `eu`, `gl`, `en`) implementat, verificat (13/13 tests unitaris + Chrome headless via `file://`) i publicat a GitHub i GitHub Pages (commit funcional `36b3a9d`).
+- **Canvis recents d'aquesta sessió (2026-12-02)**:
+  - Creat `i18n.js` amb diccionaris complets sincronitzats per a Català, Castellà, Euskera, Gallec i Anglès, detecció automàtica de `navigator.languages` (fallback `ca`), terminologia pedagògica adaptada per territori i 5 classes d'exemple de 24 alumnes (`DEMO_DATA`).
+  - Afegit selector directe `#lang-select` a `index.html` i estils a `styles.css`, amb atributs declaratius `data-i18n*` i preservació del peu de llicenciament (`© David Cordones · 2026`, `AGPL v3`, `CC BY-SA 4.0`).
+  - Integrat canvi d'idioma reactiu en calent a `app.js`, sincronització intel·ligent dels noms per defecte dels grups (`Mig Grup A / B`, etc.) sense trepitjar noms personalitzats, parser `parsePastedLine` multiidioma i exportació TSV/CSV/dates/ordenació localitzades.
+  - Ampliat `tests/solver.test.js` de 9 a 13 proves unitàries i actualitzat `README.md`.
 - **Decisions tècniques i incidències conegudes**:
-  - Compatible amb obertura directa via `file://` (sense dependències externes ni CORS de mòduls ES) i via GitHub Pages (100% client-side en local al navegador).
+  - Compatible amb obertura directa via `file://` (patró IIFE/UMD a `i18n.js` i `app.js`, sense `fetch` ni dependències externes ni CORS de mòduls ES) i via GitHub Pages (100% client-side en local al navegador).
+  - Al parser multiidioma `parsePastedLine`, la comprovació d'autonomia `puntual` (ex. *Uneko laguntza*, *Ajuda puntual*) s'avalua abans que `suport` per evitar col·lisions amb termes generals de suport (*laguntza*, *apoyo*).
   - En equips Windows on l'extensió `.html` apunti a un Edge eliminat, obrir `index.html` amb Chrome, Brave o Firefox.
 
 ## 3. Full de Ruta d'Implementació (Roadmap / Propers Passos)
