@@ -3,3 +3,5 @@ Thumbs.db
 *.log
 *.tmp
 node_modules/
+_privada/
+privada/
